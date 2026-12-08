@@ -1,0 +1,4729 @@
+
+ c_init, exec_name_init = pcall(function()
+    return (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname()) or ""
+end)
+local lower_exec_init = (ok_exec_init and type(exec_name_init) == "string") and exec_name_init:lower() or ""
+if lower_exec_init:find("solara") or lower_exec_init:find("xeno") then
+    pcall(function()
+        local lp = game:GetService("Players").LocalPlayer
+        if lp then
+            lp:Kick("Unsupported executor (" .. tostring(exec_name_init) .. "). Please leave the game.")
+        end
+    end)
+    return
+end
+local is_delta = lower_exec_init:find("delta") ~= nil
+
+if not is_delta then
+    if type(warn) ~= "function" or type(print) ~= "function" then
+        error("Required output functions are unavailable.", 0)
+    end
+end
+
+local ok_data, game_data = pcall(function()
+    return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+end)
+
+if ok_data then
+    if type(game_data) ~= "table" then
+        return warn("Tampering Detected!")
+    end
+
+    local expected = {
+        Name = "string",
+        Description = "string",
+        Creator = "table",
+        CreatorType = "string",
+        CreatorId = "number",
+        AssetId = "number",
+        IsForSale = "boolean",
+        ProductType = "string",
+        PriceInRobux = "number",
+        Updated = "string",
+        Created = "string",
+        IconImageAssetId = "number",
+        IsPublicDomain = "boolean",
+        Sales = "number",
+        Remaining = "number",
+    }
+
+    for key, expectedType in pairs(expected) do
+        if game_data[key] ~= nil then
+            if type(game_data[key]) ~= expectedType then
+                return warn("Tampering Detected!")
+            end
+        end
+    end
+end
+pcall(function()
+    repeat task.wait() until game:IsLoaded()
+end)
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+    pcall(function()
+        LocalPlayer = Players.PlayerAdded:Wait()
+    end)
+end
+
+local getgenv = getgenv or function() return _G end
+local newcclosure = newcclosure or function(f) return f end
+local identifyexecutor = identifyexecutor or function() return "Universal" end
+
+local function safeHttpGet(url)
+    local result = nil
+    local ok, res = pcall(function()
+        return game:HttpGet(url, true)
+    end)
+    if ok and res and res ~= "" then return res end
+
+    pcall(function()
+        if request then
+            result = request({Url = url, Method = "GET"}).Body
+        elseif http_request then
+            result = http_request({Url = url, Method = "GET"}).Body
+        elseif syn and syn.request then
+            result = syn.request({Url = url, Method = "GET"}).Body
+        end
+    end)
+    return result or res
+end
+
+
+local rawVindUI = safeHttpGet("https://raw.githubusercontent.com/Skinny-yz/VVind-UI/refs/heads/main/src.lua")
+if not rawVindUI or rawVindUI == "" then
+	rawVindUI = game:HttpGet("https://raw.githubusercontent.com/Skinny-yz/VVind-UI/refs/heads/main/src.lua")
+end
+local VindUI = loadstring(rawVindUI)()
+pcall(function() VindUI:PreloadIcons({ "Lucide", "Material", "Phosphor", "SF" }) end)
+pcall(function() VindUI:SetScaleRange(0.75, 1.35) end)
+
+local ShadowIcon = "rbxassetid://128235263316687"
+
+local rawWindow = VindUI:CreateWindow({
+	Title = "Shadow",
+	Subtitle = "TPS Street Soccer",
+	Icon = ShadowIcon,
+	Size = UDim2.fromOffset(640, 455),
+	MinSize = Vector2.new(500, 360),
+	Draggable = true,
+	Resizable = true,
+	UseBlur = true,
+	DefaultTab = "Home",
+	ToggleKeybind = false,
+})
+
+local vindRunService = game:GetService("RunService")
+local vindUIS = game:GetService("UserInputService")
+local uiConns = {}
+local uiThreads = {}
+local isDestroyingWindow = false
+local uiToggleKey = Enum.KeyCode.RightShift
+
+local vindRoot = rawWindow._gui and rawWindow._gui.Parent or VindUI._Root
+local mobBtn = vindRoot and vindRoot:FindFirstChild("MobileToggleButton")
+if mobBtn and mobBtn:IsA("ImageButton") then
+	mobBtn.Image = ShadowIcon
+end
+
+table.insert(uiConns, vindUIS.InputBegan:Connect(function(input, gpe)
+	if gpe or isDestroyingWindow then return end
+	if vindUIS:GetFocusedTextBox() then return end
+	if uiToggleKey and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == uiToggleKey then
+		pcall(function() rawWindow:Toggle() end)
+	end
+end))
+
+local Window = {
+	Gui = vindRoot,
+	Root = rawWindow._gui,
+	OpenButton = mobBtn,
+}
+
+function Window:Notify(tbl)
+	tbl = tbl or {}
+	local t = tostring(tbl.Type or "info"):lower()
+	if t ~= "info" and t ~= "success" and t ~= "warning" and t ~= "error" then
+		t = "info"
+	end
+	pcall(function()
+		VindUI:Notify({
+			Title = tostring(tbl.Title or "Shadow"),
+			Text = tostring(tbl.Content or tbl.Description or tbl.Text or tbl.Title or ""),
+			Type = t,
+			Duration = tonumber(tbl.Duration or tbl.Lifetime) or 3,
+		})
+	end)
+end
+
+function Window:SetKeybind(kc)
+	if typeof(kc) == "EnumItem" then
+		uiToggleKey = kc
+	elseif type(kc) == "string" and Enum.KeyCode[kc] then
+		uiToggleKey = Enum.KeyCode[kc]
+	end
+end
+
+function Window:SetState(st)
+	if st then
+		rawWindow:Open()
+	else
+		rawWindow:Close()
+	end
+end
+
+function Window:Toggle()
+	rawWindow:Toggle()
+end
+
+function Window:SelectTab(tabObj)
+	if type(tabObj) == "string" then
+		pcall(function() rawWindow:SelectTab(tabObj) end)
+	elseif tabObj and tabObj._select then
+		tabObj:_select()
+	end
+end
+
+function Window:Destroy()
+	if isDestroyingWindow then return end
+	isDestroyingWindow = true
+	for _, c in ipairs(uiConns) do
+		pcall(function() c:Disconnect() end)
+	end
+	for _, t in ipairs(uiThreads) do
+		pcall(task.cancel, t)
+	end
+	pcall(function() VindUI:Unload() end)
+end
+
+pcall(function()
+	if rawWindow._gui then
+		rawWindow._gui.Destroying:Connect(function()
+			if not isDestroyingWindow then
+				isDestroyingWindow = true
+				for _, c in ipairs(uiConns) do
+					pcall(function() c:Disconnect() end)
+				end
+				for _, t in ipairs(uiThreads) do
+					pcall(task.cancel, t)
+				end
+				pcall(function()
+					if getgenv()._ShadowTPS_Cleanup then
+						getgenv()._ShadowTPS_Cleanup()
+					end
+				end)
+			end
+		end)
+	end
+end)
+
+function Window:CreateTab(cfg)
+	cfg = cfg or {}
+	local tName = tostring(cfg.Name or "Tab")
+	local tIcon = cfg.Icon and (tostring(cfg.Icon):find(":") and tostring(cfg.Icon) or ("Lucide:" .. tostring(cfg.Icon))) or nil
+	local rawTab = rawWindow:AddTab({
+		Name = tName,
+		Icon = tIcon,
+	})
+	local secCount = 0
+
+	local tab = {}
+	function tab:_select()
+		pcall(function() rawWindow:SelectTab(tName) end)
+	end
+
+	function tab:CreateSection(b)
+		local n = type(b) == "table" and (b.Name or b.Title or "") or tostring(b or "")
+		if secCount > 0 then
+			rawTab:AddDivider()
+		end
+		secCount = secCount + 1
+		if n ~= "" then
+			return rawTab:AddSection(n)
+		end
+		return rawTab
+	end
+
+	function tab:CreateParagraph(b)
+		b = b or {}
+		local p = rawTab:AddParagraph({
+			Title = tostring(b.Header or b.Title or ""),
+			Text = tostring(b.Body or b.Content or b.Text or ""),
+		})
+		return {
+			_raw = p,
+			Set = function(_, hdr, body)
+				if type(hdr) == "table" then
+					if hdr.Title or hdr.Header then pcall(function() p:SetTitle(tostring(hdr.Title or hdr.Header)) end) end
+					if hdr.Content or hdr.Body or hdr.Text then pcall(function() p:Set(tostring(hdr.Content or hdr.Body or hdr.Text)) end) end
+				else
+					if hdr ~= nil then pcall(function() p:SetTitle(tostring(hdr)) end) end
+					if body ~= nil then pcall(function() p:Set(tostring(body)) end) end
+				end
+			end,
+		}
+	end
+
+	function tab:CreateLabel(b)
+		local lcfg = type(b) == "table" and b or { Text = tostring(b or "") }
+		local lbl = rawTab:AddLabel(tostring(lcfg.Text or lcfg.Name or ""))
+		if type(lcfg.Update) == "function" then
+			local rate = tonumber(lcfg.UpdateRate) or 1
+			if rate <= 0.5 then
+				local conn = vindRunService.RenderStepped:Connect(function()
+					local ok, res = pcall(lcfg.Update)
+					if ok and res ~= nil then
+						pcall(function() lbl:Set(tostring(res)) end)
+					end
+				end)
+				table.insert(uiConns, conn)
+			else
+				local thr = task.spawn(function()
+					while not isDestroyingWindow do
+						local ok, res = pcall(lcfg.Update)
+						if ok and res ~= nil then
+							pcall(function() lbl:Set(tostring(res)) end)
+						end
+						task.wait(rate)
+					end
+				end)
+				table.insert(uiThreads, thr)
+			end
+		end
+		return {
+			_raw = lbl,
+			Set = function(_, txt)
+				pcall(function() lbl:Set(tostring(txt or "")) end)
+			end,
+		}
+	end
+
+	function tab:CreateButton(b)
+		b = b or {}
+		return rawTab:AddButton({
+			Text = tostring(b.Name or b.Text or "Button"),
+			Description = (b.Desc and b.Desc ~= "") and tostring(b.Desc) or nil,
+			Callback = b.Callback,
+		})
+	end
+
+	function tab:CreateToggle(b)
+		b = b or {}
+		local def = b.CurrentValue
+		if def == nil then def = b.Default end
+		local tog = rawTab:AddToggle({
+			Text = tostring(b.Name or b.Text or "Toggle"),
+			Description = (b.Desc and b.Desc ~= "") and tostring(b.Desc) or nil,
+			Default = def == true,
+			Callback = b.Callback,
+		})
+		return {
+			_raw = tog,
+			Set = function(_, v)
+				local nv = v == true
+				if tog:Get() ~= nv then
+					tog:Set(nv)
+				end
+			end,
+			Get = function()
+				return tog:Get()
+			end,
+		}
+	end
+
+	function tab:CreateSlider(b)
+		b = b or {}
+		local minV = (b.Range and b.Range[1]) or b.Min or 0
+		local maxV = (b.Range and b.Range[2]) or b.Max or 100
+		local step = b.Increment or b.Step or 1
+		local defV = math.clamp(tonumber(b.CurrentValue or b.Default or minV) or minV, minV, maxV)
+		local sld = rawTab:AddSlider({
+			Text = tostring(b.Name or b.Text or "Slider"),
+			Description = (b.Desc and b.Desc ~= "") and tostring(b.Desc) or nil,
+			Min = minV,
+			Max = maxV,
+			Default = defV,
+			Increment = step,
+			Callback = b.Callback,
+		})
+		return {
+			_raw = sld,
+			Set = function(_, v)
+				local nv = tonumber(v)
+				if nv then
+					sld:Set(math.clamp(nv, minV, maxV))
+				end
+			end,
+			Get = function()
+				return sld:Get()
+			end,
+		}
+	end
+
+	function tab:CreateInput(b)
+		b = b or {}
+		local def = tostring(b.Default or b.CurrentValue or "")
+		local inp = rawTab:AddTextbox({
+			Text = tostring(b.Name or b.Text or "Input"),
+			Description = (b.Desc and b.Desc ~= "") and tostring(b.Desc) or nil,
+			Placeholder = tostring(b.PlaceholderText or b.Placeholder or ""),
+			Default = def,
+			Callback = function(text)
+				if b.Callback then b.Callback(text) end
+			end,
+		})
+		return {
+			_raw = inp,
+			Set = function(_, v)
+				pcall(function() inp:Set(tostring(v or "")) end)
+			end,
+			Get = function()
+				local ok, res = pcall(function() return inp:Get() end)
+				return ok and res or ""
+			end,
+		}
+	end
+
+	function tab:CreateDropdown(b)
+		b = b or {}
+		local opts = b.Options or {}
+		local curOpt = b.CurrentOption or b.Default
+		if type(curOpt) == "table" then curOpt = curOpt[1] end
+		local defOpt = nil
+		if type(curOpt) == "number" then
+			defOpt = opts[curOpt]
+		elseif curOpt ~= nil then
+			defOpt = tostring(curOpt)
+		end
+		local dd = rawTab:AddDropdown({
+			Text = tostring(b.Name or b.Text or "Dropdown"),
+			Description = (b.Desc and b.Desc ~= "") and tostring(b.Desc) or nil,
+			Options = opts,
+			Default = defOpt or opts[1],
+			MultiSelect = false,
+			Callback = b.Callback,
+		})
+		return {
+			_raw = dd,
+			Set = function(_, val)
+				local target = type(val) == "table" and val[1] or val
+				if type(target) == "number" and opts[target] then
+					dd:Set(opts[target])
+				elseif target ~= nil then
+					dd:Set(tostring(target))
+				end
+			end,
+			Refresh = function(_, newOpts, selectedVal)
+				opts = newOpts or {}
+				dd:Refresh(opts)
+				if selectedVal ~= nil then
+					local st = type(selectedVal) == "table" and selectedVal[1] or selectedVal
+					dd:Set(tostring(st), true)
+				elseif opts[1] then
+					dd:Set(opts[1], true)
+				end
+			end,
+		}
+	end
+
+	function tab:CreateRating(b)
+		b = b or {}
+		return rawTab:AddRating({
+			Title = tostring(b.Title or b.Name or "Rate Shadow Hub"),
+			Placeholder = tostring(b.Placeholder or "Write optional feedback..."),
+			MaxStars = tonumber(b.MaxStars) or 5,
+			Default = tonumber(b.Default) or 0,
+			ClearOnSubmit = b.ClearOnSubmit ~= false,
+			Callback = b.Callback,
+		})
+	end
+
+	function tab:CreateKeybind(b)
+		b = b or {}
+		local defKey = nil
+		local ck = b.CurrentKeybind or b.Default
+		if typeof(ck) == "EnumItem" then
+			defKey = ck
+		elseif type(ck) == "string" and ck ~= "" and ck ~= "None" and Enum.KeyCode[ck] then
+			defKey = Enum.KeyCode[ck]
+		end
+		return rawTab:AddKeybind({
+			Text = tostring(b.Name or b.Text or "Keybind"),
+			Description = (b.Desc and b.Desc ~= "") and tostring(b.Desc) or nil,
+			Default = defKey,
+			Callback = function(key, kind)
+				if kind == "bind" then
+					if b.onBinded then b.onBinded(key) end
+				elseif kind == "press" then
+					if b.Callback then b.Callback(key) end
+				end
+			end,
+		})
+	end
+
+	return tab
+end
+Window.Tab = Window.CreateTab
+
+local v1 = {}
+function v1:Notify(tbl)
+	Window:Notify(tbl)
+end
+
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local clamp = math.clamp
+local abs = math.abs
+local sqrt = math.sqrt
+local clock = os.clock
+local new = Vector3.new
+local zero = Vector3.zero
+
+local function func(...)
+	pcall(...)
+end
+
+
+local v3 = getgenv()
+v3.HARDEN = v3.HARDEN or {}
+if not v3.HARDEN.namecallInstalled then
+	v3.HARDEN.namecallInstalled = true
+	v3.HARDEN.blocked = 0
+	local tbl = {Kick1 = true, HandleViolation = true, handleViolation = true}
+	pcall(function()
+		if hookmetamethod and newcclosure then
+			v3.HARDEN._origNamecall = hookmetamethod(game, "__namecall", newcclosure(function(arg1, ...)
+				local ok, method = pcall(getnamecallmethod)
+				if ok and method == "FireServer" then
+					local str = tostring(arg1.Name)
+					if tbl[str] then
+						v3.HARDEN.blocked = (v3.HARDEN.blocked or 0) + 1
+						return
+					end
+				end
+				if v3.HARDEN._origNamecall then
+					return v3.HARDEN._origNamecall(arg1, ...)
+				end
+			end))
+		end
+	end)
+end
+
+local num = 0
+local num1 = 0
+v3.HARDEN.fti = newcclosure(function(arg1, arg2, arg3)
+	if arg3 == 1 then
+		pcall(firetouchinterest, arg1, arg2, 1)
+		return
+	end
+	if math.random() < 0.05 then
+		num1 = num1 + 1
+		return
+	end
+	local v1_clock = os.clock()
+	if v1_clock - num < 0.012 then
+		num1 = num1 + 1
+		return
+	end
+	num = v1_clock
+	pcall(firetouchinterest, arg1, arg2, 0)
+end)
+
+v3.HARDEN.drained = function()
+	return num1
+end
+
+if not v3.HARDEN.holder then
+	local v4 = workspace.CurrentCamera or workspace:WaitForChild("Camera", 5)
+	local folder = Instance.new("Folder", v4)
+	folder.Name = "Ae" .. math.random(1000, 9999)
+	v3.HARDEN.holder = folder
+end
+
+if not v3.HARDEN.safeFire then
+	local realNamecall = v3.HARDEN._origNamecall
+	v3.HARDEN.safeFire = newcclosure(function(remote, ...)
+		if not remote or typeof(remote) ~= "Instance" then return end
+		local args = {...}
+		local ok = pcall(function()
+			if realNamecall then
+				realNamecall(remote, table.unpack(args))
+			else
+				remote:FireServer(table.unpack(args))
+			end
+		end)
+		return ok
+	end)
+end
+
+
+task.spawn(function()
+	func(function()
+		local FE = workspace:FindFirstChild("FE")
+		local v1_fe = FE and FE:FindFirstChild("System")
+		if v1_fe then
+			for _, v2 in ipairs(v1_fe:GetChildren()) do
+				if v2.Name == "HelloWorld" or v2:IsA("RemoteEvent") and v2:FindFirstChildWhichIsA("LuaSourceContainer") then
+					v2:Destroy()
+				end
+			end
+		end
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+		local function delRemote(arg1)
+			local v1_rep = ReplicatedStorage
+			for _, v2 in ipairs(string.split(arg1, "/")) do
+				local v3 = v1_rep and v1_rep:FindFirstChild(v2)
+				v1_rep = v3
+				if not v3 then return end
+			end
+			v1_rep:Destroy()
+		end
+		delRemote("Remotes/RemoteEvents/IlllIIIllIIIIIlIIlIIIlI/Exploit")
+		delRemote("Remotes/RemoteEvents/IlllIIIllIIIIIlIIlIIIlI/Bindable/Exploit")
+		for _, v3_rep in ipairs(ReplicatedStorage:GetChildren()) do
+			if v3_rep:IsA("RemoteEvent") and v3_rep.Name:match("[%W_]+") then
+				v3_rep:Destroy()
+			end
+		end
+	end)
+end)
+
+
+local tbl10 = {}
+local tbl11 = {}
+local tbl12 = {}
+
+
+local function func25()
+	local TPSSystem = workspace:FindFirstChild("TPSSystem")
+	return TPSSystem and TPSSystem:FindFirstChild("TPS") or workspace:FindFirstChild("Ball")
+end
+local func3 = func25
+
+
+local function func26(arg1, arg2)
+	local Value
+	local v1_light = game:GetService("Lighting"):FindFirstChild(LocalPlayer.Name)
+	local v2_light = v1_light and v1_light:FindFirstChild("PreferredFoot")
+	if v2_light then Value = v2_light.Value end
+	local v3_val = Value == 1
+	if arg2 and arg2.RigType == Enum.HumanoidRigType.R6 then
+		return arg1 and arg1:FindFirstChild(v3_val and "Right Leg" or "Left Leg")
+	end
+	return arg1 and arg1:FindFirstChild(v3_val and "RightLowerLeg" or "LeftLowerLeg")
+		or arg1 and arg1:FindFirstChild(v3_val and "RightFoot" or "LeftFoot")
+		or arg1 and arg1:FindFirstChild(v3_val and "Right Leg" or "Left Leg")
+end
+
+
+local function func27(arg1, arg2)
+	if not (arg1 and arg2 and firetouchinterest) then return end
+	func(function()
+		firetouchinterest(arg1, arg2, 0)
+		firetouchinterest(arg1, arg2, 1)
+	end)
+end
+
+
+local v5, v8, v_armTab, v18, v21, v22, v23, v24, v33, v34, v_agTab, v38, v32
+local v9, v10, v11, v12, v13, v14, v15, v16, v17, v19, v20, v25, v26, v27, v40, v47, v48, v49, v50, v51
+local tbl1, tbl2, tbl4, tbl5, tbl8, tbl9, tbl16, tbl21, tbl26
+local func4, func11, func14, func29, func38, func42, func47, func51, func52, func53, func54
+local streamProofActive, streamProofKey, secretSensorGui, streamProofToggleRef, setStreamProof
+local abOn, abConn, abRad, startAutoBall, stopAutoBall
+
+do
+
+
+v5 = Window:CreateTab({Name = "Home", Desc = "Info", Icon = "house"})
+Window:SelectTab(v5)
+
+local Stats = game:GetService("Stats")
+local DataPing = Stats.Network.ServerStatsItem:FindFirstChild("Data Ping")
+local ElapsedTime = Stats.Network.ServerStatsItem:FindFirstChild("ElapsedTime")
+local v6 = os.clock()
+local num2 = 0
+local v7 = v6
+
+local function func1()
+	local v1_h = tonumber(os.date("%H")) or 12
+	if v1_h >= 5 and v1_h < 12 then return "Good morning" end
+	if v1_h < 18 then return "Good afternoon" end
+	if v1_h < 23 then return "Good evening" end
+	return "Good night"
+end
+
+local str_executor = "Real"
+func(function()
+	str_executor = select(1, identifyexecutor())
+end)
+
+local str_region = "Unknown"
+task.spawn(function()
+	func(function()
+		local v1_url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?limit=40", game.PlaceId)
+		local v2_res = HttpService:JSONDecode(game:HttpGet(v1_url))
+		for _, v3_srv in ipairs(v2_res.data) do
+			if v3_srv.id == game.JobId then
+				str_region = v3_srv.region or "Unknown"
+				break
+			end
+		end
+	end)
+end)
+
+v5:CreateSection("Welcome")
+v5:CreateParagraph({Title = func1() .. ", " .. (LocalPlayer.DisplayName or LocalPlayer.Name), Content = "Welcome to Shadow Hub."})
+v5:CreateRating({
+	Title = "Rate Shadow Hub",
+	Placeholder = "Write optional feedback...",
+	MaxStars = 5,
+	Callback = function(stars, comment)
+		local msg = "You rated Shadow " .. tostring(stars) .. "/5 stars!"
+		if comment and comment ~= "" then
+			msg = msg .. " (" .. comment .. ")"
+		end
+		v1:Notify({Title = "Thank You!", Content = msg, Type = "Success", Duration = 3})
+	end,
+})
+
+v5:CreateSection("System Information")
+v5:CreateLabel({
+	Text = "FPS: --",
+	Update = function()
+		local v1_time = os.clock()
+		num2 = num2 + 1
+		local v2_diff = v1_time - v7
+		if v2_diff < 0.5 then return end
+		local v3_fps = math.floor(num2 / v2_diff + 0.5)
+		v7 = v1_time
+		num2 = 0
+		return "FPS: " .. v3_fps
+	end,
+	UpdateRate = 0.5,
+})
+v5:CreateLabel({
+	Text = "Ping: --",
+	Update = function()
+		local v1_p = DataPing and DataPing:GetValue()
+		return "Ping: " .. math.floor(v1_p or 0) .. " ms"
+	end,
+	UpdateRate = 1,
+})
+v5:CreateLabel({
+	Text = "Executor: --",
+	Update = function()
+		return "Executor: " .. str_executor
+	end,
+	UpdateRate = 1,
+})
+v5:CreateLabel({
+	Text = "Game: --",
+	Update = function()
+		return "Game: " .. (game.Name or string.format("Place %d", game.PlaceId))
+	end,
+	UpdateRate = 1,
+})
+v5:CreateLabel({
+	Text = "Region: --",
+	Update = function()
+		return "Region: " .. (str_region or "Loading..")
+	end,
+	UpdateRate = 1,
+})
+v5:CreateLabel({
+	Text = "Players: --",
+	Update = function()
+		return "Players: " .. Players.NumPlayers
+	end,
+	UpdateRate = 1,
+})
+v5:CreateLabel({
+	Text = "Time: --",
+	Update = function()
+		return "Time: " .. tostring(os.date("%H:%M"))
+	end,
+	UpdateRate = 1,
+})
+v5:CreateLabel({
+	Text = "Uptime: --",
+	Update = function()
+		local v1_up = ElapsedTime and ElapsedTime:GetValue() or 0
+		local h = math.floor(v1_up / 3600)
+		local m = math.floor(v1_up % 3600 / 60)
+		local s = math.floor(v1_up % 60)
+		return string.format("Uptime: %02d:%02d:%02d", h, m, s)
+	end,
+	UpdateRate = 1,
+})
+
+
+end
+
+do
+
+
+v8 = Window:CreateTab({Name = "Reach", Desc = "Reach methods", Icon = "mouse-pointer-click"})
+
+local function func2(arg1, arg2)
+	local tbl = {}
+	if arg2 and arg2.RigType == Enum.HumanoidRigType.R6 then
+		local RightLeg = arg1:FindFirstChild("Right Leg")
+		local LeftLeg = arg1:FindFirstChild("Left Leg")
+		if RightLeg then table.insert(tbl, RightLeg) end
+		if LeftLeg then table.insert(tbl, LeftLeg) end
+	else
+		local v1_rl = arg1:FindFirstChild("RightLowerLeg") or arg1:FindFirstChild("Right Leg")
+		local v2_ll = arg1:FindFirstChild("LeftLowerLeg") or arg1:FindFirstChild("Left Leg")
+		if v1_rl then table.insert(tbl, v1_rl) end
+		if v2_ll then table.insert(tbl, v2_ll) end
+		local RightFoot = arg1:FindFirstChild("RightFoot")
+		local LeftFoot = arg1:FindFirstChild("LeftFoot")
+		if RightFoot then table.insert(tbl, RightFoot) end
+		if LeftFoot then table.insert(tbl, LeftFoot) end
+	end
+	return tbl
+end
+
+
+v8:CreateSection("Reach [Method 1]")
+v8:CreateParagraph({Title = "Reach [Method 1]", Content = "NOT Xeno & Solara Support"})
+
+tbl1 = {m1_on = false, m1_dist = 5}
+v40 = nil
+
+function func4()
+	if v40 then
+		v40:Disconnect()
+		v40 = nil
+	end
+	if not tbl1.m1_on then return end
+	v40 = RunService.RenderStepped:Connect(function()
+		local Character = LocalPlayer.Character
+		local v1_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+		local v2_hum = Character and Character:FindFirstChild("Humanoid")
+		if not (Character and v1_hrp and v2_hum) then return end
+		local v3_b = func3()
+		if not v3_b then return end
+		if (v1_hrp.Position - v3_b.Position).Magnitude > tbl1.m1_dist then return end
+		for _, v4_limb in ipairs(func2(Character, v2_hum)) do
+			firetouchinterest(v4_limb, v3_b, 0)
+			firetouchinterest(v4_limb, v3_b, 1)
+		end
+	end)
+end
+
+v9 = v8:CreateToggle({
+	Name = "Enable / Disable Reach",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl1.m1_on = arg1
+		func4()
+	end,
+})
+
+v10 = v8:CreateInput({
+	Name = "Reach Size",
+	PlaceholderText = "Distance in studs",
+	Default = "5",
+	Callback = function(arg1)
+		tbl1.m1_dist = tonumber(arg1) or tbl1.m1_dist
+		func4()
+	end,
+})
+v10:Set("5")
+
+
+v8:CreateSection("Reach [Method 2]")
+v8:CreateParagraph({Title = "Reach [Method 2]", Content = "NOT Xeno & Solara Support"})
+
+tbl2 = {on = false, shape = "Box", hide = false, size = new(5, 5, 5), transparency = 0.7}
+local part = Instance.new("Part")
+part.Name = "ShadowReachPart"
+part.Anchored = true
+part.CanCollide = false
+part.Transparency = 1
+part.Color = Color3.fromRGB(255, 255, 255)
+part.CFrame = CFrame.new(0, -9999, 0)
+part.Parent = workspace
+
+local HumanoidRootPart
+local Humanoid
+local v41, v42, RightFoot, LeftFoot
+local v43, v44, v45, v46
+
+local function func5(arg1)
+	if not arg1 then return end
+	HumanoidRootPart = arg1:FindFirstChild("HumanoidRootPart")
+	Humanoid = arg1:FindFirstChild("Humanoid")
+	local RightLeg = arg1:FindFirstChild("Right Leg")
+	local FindFirstChild = arg1.FindFirstChild
+	v41 = RightLeg
+	v42 = FindFirstChild(arg1, "Left Leg")
+	v41 = v41 or arg1:FindFirstChild("RightLowerLeg")
+	v42 = v42 or arg1:FindFirstChild("LeftLowerLeg")
+	RightFoot = arg1:FindFirstChild("RightFoot")
+	LeftFoot = arg1:FindFirstChild("LeftFoot")
+	v43 = v41 ~= nil
+	v44 = v42 ~= nil
+	v45 = RightFoot ~= nil
+	v46 = LeftFoot ~= nil
+end
+
+func5(LocalPlayer.Character)
+LocalPlayer.CharacterAdded:Connect(function(arg1)
+	task.wait()
+	func5(arg1)
+	arg1.ChildAdded:Connect(function()
+		func5(arg1)
+	end)
+end)
+
+local function func6(arg1)
+	if HumanoidRootPart then
+		firetouchinterest(arg1, HumanoidRootPart, 0)
+		firetouchinterest(arg1, HumanoidRootPart, 1)
+	end
+	if v43 then
+		firetouchinterest(arg1, v41, 0)
+		firetouchinterest(arg1, v41, 1)
+	end
+	if v44 then
+		firetouchinterest(arg1, v42, 0)
+		firetouchinterest(arg1, v42, 1)
+	end
+	if v45 then
+		firetouchinterest(arg1, RightFoot, 0)
+		firetouchinterest(arg1, RightFoot, 1)
+	end
+	if v46 then
+		firetouchinterest(arg1, LeftFoot, 0)
+		firetouchinterest(arg1, LeftFoot, 1)
+	end
+end
+
+local tbl3 = {}
+for i = 1, 8 do
+	tbl3[i] = {t = 0, pos = zero, vel = zero}
+end
+local num3 = 0
+local num4 = 0
+
+local function func7(arg1)
+	num3 = num3 % 8 + 1
+	local v1_item = tbl3[num3]
+	v1_item.t = clock()
+	v1_item.pos = arg1.Position
+	v1_item.vel = arg1.AssemblyLinearVelocity
+	if num4 < 8 then num4 = num4 + 1 end
+end
+
+local function func8(arg1, arg2)
+	if num4 < 2 then
+		if not arg1 then return zero, zero end
+		return arg1.Position + arg1.AssemblyLinearVelocity * arg2, arg1.AssemblyLinearVelocity
+	end
+	local v1_p = tbl3[(num3 - 0 - 1) % 8 + 1]
+	local v2_p = tbl3[(num3 - 1 - 1) % 8 + 1]
+	local v3_dt = v1_p.t - v2_p.t
+	if v3_dt <= 0 then v3_dt = 0.016 end
+	local v4_dx = v1_p.pos.X - v2_p.pos.X
+	local v5_vx = v4_dx / v3_dt
+	local v6_vy = (v1_p.pos.Y - v2_p.pos.Y) / v3_dt
+	local v7_dz = v1_p.pos.Z - v2_p.pos.Z
+	local v8_vz = v7_dz / v3_dt
+	local vel = v1_p.vel
+	local X, Y, Z = vel.X, vel.Y, vel.Z
+	local v10_diff = X - v5_vx
+	local v9_diff = Y - v6_vy
+	local v11_diff = Z - v8_vz
+	local v12_blend = clamp((v10_diff * v10_diff + v9_diff * v9_diff + v11_diff * v11_diff) / 1225, 0, 1)
+	local v13_inv = 1 - v12_blend
+	local v15_fx = v5_vx * v13_inv + X * v12_blend
+	local v18_fy = v6_vy * v13_inv + Y * v12_blend
+	local v21_fz = v8_vz * v13_inv + Z * v12_blend
+	local num_ax, num1_ay, num2_az = 0, 0, 0
+	if num4 >= 3 then
+		local v22_p = tbl3[(num3 - 2 - 1) % 8 + 1]
+		local v23_dt2 = v2_p.t - v22_p.t
+		if v23_dt2 > 0 then
+			local v25_oldvx = (v2_p.pos.X - v22_p.pos.X) / v23_dt2
+			local v27_oldvy = (v2_p.pos.Y - v22_p.pos.Y) / v23_dt2
+			local v30_oldvz = (v2_p.pos.Z - v22_p.pos.Z) / v23_dt2
+			num_ax = clamp((v5_vx - v25_oldvx) / v3_dt, -120, 120)
+			num1_ay = clamp((v6_vy - v27_oldvy) / v3_dt, -120, 120)
+			num2_az = clamp((v8_vz - v30_oldvz) / v3_dt, -120, 120)
+		end
+	end
+	local v31_g = -9.8 * arg2 * arg2 * (1 - v12_blend)
+	local v32_dt = clamp(arg2, 0.016, 0.25)
+	local v33_half = 0.5 * v32_dt * v32_dt
+	local v36_x = v1_p.pos.X + v15_fx * v32_dt + num_ax * v33_half
+	local v36_y = v1_p.pos.Y + v18_fy * v32_dt + num1_ay * v33_half + v31_g
+	local v36_z = v1_p.pos.Z + v21_fz * v32_dt + num2_az * v33_half
+	return new(v36_x, v36_y, v36_z), new(v15_fx, v18_fy, v21_fz)
+end
+
+local num5 = 0.05
+local num6 = 0
+local connection10
+
+local function func9()
+	if connection10 then connection10:Disconnect() end
+	part.Size = tbl2.size
+	part.Transparency = tbl2.transparency
+	connection10 = RunService.PreSimulation:Connect(function()
+		if not HumanoidRootPart or not Humanoid then return end
+		local v1_ball = func3()
+		if not v1_ball then return end
+		local v2_c = clock()
+		if v2_c - num6 >= 2 then
+			num6 = v2_c
+			num5 = clamp(LocalPlayer:GetNetworkPing(), 0.016, 0.25)
+		end
+		local PosBall = v1_ball.Position
+		local PosHRP = HumanoidRootPart.Position
+		local dx = PosBall.X - PosHRP.X
+		local dz = PosBall.Z - PosHRP.Z
+		if abs(dx) > 16 or abs(dz) > 16 then return end
+		func7(v1_ball)
+		local dy = PosBall.Y - PosHRP.Y
+		local distMag = sqrt(dx * dx + dy * dy + dz * dz)
+		local leadTime = num5 + 0.016666666666666666
+		local pPos, pVel
+		if num5 >= 0.1 or distMag >= 7 then
+			pPos, pVel = func8(v1_ball, leadTime)
+		else
+			pPos = PosBall
+			pVel = v1_ball.AssemblyLinearVelocity
+		end
+		local dt = 0.016666666666666666
+		local nextPos = new(pPos.X + pVel.X * dt, pPos.Y + pVel.Y * dt - 0.0013611111111111111, pPos.Z + pVel.Z * dt)
+		local halfX, halfY, halfZ = tbl2.size.X / 2, tbl2.size.Y / 2, tbl2.size.Z / 2
+		local relX1, relY1, relZ1 = pPos.X - PosHRP.X, pPos.Y - PosHRP.Y, pPos.Z - PosHRP.Z
+		local relX2, relY2, relZ2 = nextPos.X - PosHRP.X, nextPos.Y - PosHRP.Y, nextPos.Z - PosHRP.Z
+		if distMag < 2.5 then func6(v1_ball) end
+		if (abs(relX1) <= halfX and abs(relY1) <= halfY and abs(relZ1) <= halfZ) or
+		   (abs(relX2) <= halfX and abs(relY2) <= halfY and abs(relZ2) <= halfZ) then
+			func6(v1_ball)
+		end
+		part.CFrame = HumanoidRootPart.CFrame
+	end)
+end
+
+local function func10()
+	if connection10 then
+		connection10:Disconnect()
+		connection10 = nil
+	end
+	part.Transparency = 1
+	part.CFrame = CFrame.new(0, -9999, 0)
+end
+
+function func11(arg1)
+	tbl2.shape = arg1
+	if arg1 == "Box" then
+		part.Shape = Enum.PartType.Block
+	elseif arg1 == "Sphere" then
+		part.Shape = Enum.PartType.Ball
+	elseif arg1 == "Cylinder" then
+		part.Shape = Enum.PartType.Cylinder
+	end
+	if tbl2.on then func9() end
+end
+
+v11 = v8:CreateDropdown({
+	Name = "Select Shape",
+	Options = {"Box", "Sphere", "Cylinder"},
+	CurrentOption = "Box",
+	Callback = function(arg1)
+		func11(arg1)
+	end,
+})
+
+v12 = v8:CreateToggle({
+	Name = "Enable Reach",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl2.on = arg1
+		if arg1 then func9() else func10() end
+	end,
+})
+
+v13 = v8:CreateSlider({
+	Name = "Reach X",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 5,
+	Callback = function(arg1)
+		tbl2.size = new(arg1, tbl2.size.Y, tbl2.size.Z)
+		part.Size = tbl2.size
+		if tbl2.on then func9() end
+	end,
+})
+
+v14 = v8:CreateSlider({
+	Name = "Reach Y",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 5,
+	Callback = function(arg1)
+		tbl2.size = new(tbl2.size.X, arg1, tbl2.size.Z)
+		part.Size = tbl2.size
+		if tbl2.on then func9() end
+	end,
+})
+
+v15 = v8:CreateSlider({
+	Name = "Reach Z",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 5,
+	Callback = function(arg1)
+		tbl2.size = new(tbl2.size.X, tbl2.size.Y, arg1)
+		part.Size = tbl2.size
+		if tbl2.on then func9() end
+	end,
+})
+
+v16 = v8:CreateInput({
+	Name = "Sync Reach X Y Z",
+	PlaceholderText = "Set all three axes to the same value",
+	Callback = function(arg1)
+		local num_val = tonumber(arg1)
+		if num_val then
+			tbl2.size = new(num_val, num_val, num_val)
+			part.Size = tbl2.size
+			if tbl2.on then func9() end
+		end
+	end,
+})
+
+v17 = v8:CreateToggle({
+	Name = "Hide Box",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl2.hide = arg1
+		tbl2.transparency = arg1 and 1 or 0.7
+		part.Transparency = tbl2.transparency
+	end,
+})
+
+
+v8:CreateSection("Preferred Foot Reach")
+v8:CreateParagraph({Title = "Preferred Foot Reach", Content = "Script 2's preferred-foot touch method."})
+
+local tbl13 = {on = false, distance = 1, connection = nil}
+
+local function func28()
+	if tbl13.connection then
+		func(function() tbl13.connection:Disconnect() end)
+	end
+	tbl13.connection = nil
+	if not tbl13.on then return end
+	local conn = RunService.RenderStepped:Connect(function()
+		local Character = LocalPlayer.Character
+		local v1_h = Character and Character:FindFirstChildOfClass("Humanoid")
+		local v2_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+		local v3_b = func25()
+		if not (Character and v1_h and v2_hrp and v3_b) then return end
+		if (v2_hrp.Position - v3_b.Position).Magnitude > tbl13.distance then return end
+		func27(func26(Character, v1_h), v3_b)
+	end)
+	if conn then table.insert(tbl10, conn) end
+	tbl13.connection = conn
+end
+
+v8:CreateToggle({
+	Name = "Preferred Foot Reach",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl13.on = arg1
+		func28()
+	end,
+})
+
+v8:CreateInput({
+	Name = "Preferred Foot Distance",
+	PlaceholderText = "Distance in studs",
+	Default = "1",
+	Callback = function(arg1)
+		tbl13.distance = tonumber(arg1) or tbl13.distance
+		func28()
+	end,
+})
+
+
+v8:CreateSection("Preferred Foot Shape Reach")
+
+local tbl14 = {on = false, shape = "Box", size = new(1, 1, 1), part = nil, connection = nil}
+
+function func29()
+	if tbl14.connection then
+		func(function() tbl14.connection:Disconnect() end)
+	end
+	tbl14.connection = nil
+	if tbl14.part then
+		func(function() tbl14.part:Destroy() end)
+	end
+	tbl14.part = nil
+end
+
+local function func30()
+	func29()
+	if not tbl14.on then return end
+	local p = Instance.new("Part")
+	p.Name = "ShadowScript2ReachPart"
+	p.Anchored = true
+	p.CanCollide = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 255, 255)
+	p.Transparency = 0.7
+	p.Size = tbl14.size
+	if tbl14.shape == "Sphere" then
+		p.Shape = Enum.PartType.Ball
+	elseif tbl14.shape == "Cylinder" then
+		p.Shape = Enum.PartType.Cylinder
+	else
+		p.Shape = Enum.PartType.Block
+	end
+	p.Parent = workspace
+	table.insert(tbl11, p)
+	tbl14.part = p
+
+	local conn = RunService.RenderStepped:Connect(function()
+		local Character = LocalPlayer.Character
+		local v1_h = Character and Character:FindFirstChildOfClass("Humanoid")
+		local v2_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+		local v3_b = func25()
+		if not (Character and v1_h and v2_hrp and v3_b and tbl14.part) then return end
+		if tbl14.shape == "Cylinder" then
+			tbl14.part.CFrame = v2_hrp.CFrame * CFrame.Angles(0, 0, math.rad(90))
+		else
+			tbl14.part.CFrame = v2_hrp.CFrame
+		end
+		local v4_obj = tbl14.part.CFrame:PointToObjectSpace(v3_b.Position)
+		local v5_half = tbl14.size / 2
+		local inBounds = false
+		if tbl14.shape == "Sphere" then
+			local vx = v5_half.X == 0 and 0 or v4_obj.X / v5_half.X
+			local vy = v5_half.Y == 0 and 0 or v4_obj.Y / v5_half.Y
+			local vz = v5_half.Z == 0 and 0 or v4_obj.Z / v5_half.Z
+			inBounds = (vx * vx + vy * vy + vz * vz) <= 1
+		else
+			inBounds = abs(v4_obj.X) <= v5_half.X and abs(v4_obj.Y) <= v5_half.Y and abs(v4_obj.Z) <= v5_half.Z
+		end
+		if inBounds then
+			func27(func26(Character, v1_h), v3_b)
+		end
+	end)
+	if conn then table.insert(tbl10, conn) end
+	tbl14.connection = conn
+end
+
+v8:CreateDropdown({
+	Name = "Preferred Foot Shape",
+	Options = {"Box", "Sphere", "Cylinder"},
+	CurrentOption = "Box",
+	Callback = function(arg1)
+		tbl14.shape = type(arg1) == "table" and arg1[1] or arg1
+		if tbl14.on then func30() end
+	end,
+})
+
+v8:CreateSlider({
+	Name = "Preferred Shape X",
+	Range = {1, 30},
+	Increment = 1,
+	CurrentValue = 1,
+	Callback = function(arg1)
+		tbl14.size = new(arg1, tbl14.size.Y, tbl14.size.Z)
+		if tbl14.on then func30() end
+	end,
+})
+
+v8:CreateSlider({
+	Name = "Preferred Shape Y",
+	Range = {1, 30},
+	Increment = 1,
+	CurrentValue = 1,
+	Callback = function(arg1)
+		tbl14.size = new(tbl14.size.X, arg1, tbl14.size.Z)
+		if tbl14.on then func30() end
+	end,
+})
+
+v8:CreateSlider({
+	Name = "Preferred Shape Z",
+	Range = {1, 30},
+	Increment = 1,
+	CurrentValue = 1,
+	Callback = function(arg1)
+		tbl14.size = new(tbl14.size.X, tbl14.size.Y, arg1)
+		if tbl14.on then func30() end
+	end,
+})
+
+v8:CreateToggle({
+	Name = "Preferred Foot Shape Reach",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl14.on = arg1
+		if arg1 then func30() else func29() end
+	end,
+})
+
+
+end
+
+do
+
+
+v_armTab = Window:CreateTab({Name = "Arm Reach", Desc = "Arm reach methods", Icon = "hand"})
+
+local function hb_getArms(ch)
+	local arms = {}
+	for _, name in ipairs({
+		"Right Arm", "Left Arm",
+		"RightUpperArm", "RightLowerArm", "RightHand",
+		"LeftUpperArm", "LeftLowerArm", "LeftHand",
+	}) do
+		local p = ch:FindFirstChild(name)
+		if p then table.insert(arms, p) end
+	end
+	return arms
+end
+
+
+v_armTab:CreateSection("Method 1 — Input Size")
+v_armTab:CreateParagraph({Title = "Method 1", Content = "Type a number (1-50) to set arm reach size."})
+
+local hb1 = {on = false, dist = 10, show = false, conn = nil, parts = {}}
+
+local function hb1_cleanup()
+	if hb1.conn then pcall(function() hb1.conn:Disconnect() end) hb1.conn = nil end
+	for _, p in ipairs(hb1.parts) do pcall(function() p:Destroy() end) end
+	hb1.parts = {}
+end
+
+local function hb1_start()
+	hb1_cleanup()
+	if not hb1.on then return end
+	local ch = LocalPlayer.Character
+	if not ch then return end
+	for _, arm in ipairs(hb_getArms(ch)) do
+		local p = Instance.new("Part")
+		p.Name = "Shadow_HB1_" .. arm.Name
+		p.Anchored = false
+		p.CanCollide = false
+		p.Massless = true
+		p.Size = Vector3.new(hb1.dist, hb1.dist, hb1.dist)
+		p.Transparency = hb1.show and 0.5 or 1
+		p.Color = Color3.fromRGB(255, 255, 255)
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = p
+		w.Part1 = arm
+		w.Parent = p
+		p.CFrame = arm.CFrame
+		p.Parent = workspace
+		table.insert(hb1.parts, p)
+	end
+	hb1.conn = RunService.Heartbeat:Connect(function()
+		local ball = func25()
+		if not ball then return end
+		for _, p in ipairs(hb1.parts) do
+			if p and p.Parent then
+				firetouchinterest(p, ball, 0)
+				firetouchinterest(p, ball, 1)
+			end
+		end
+	end)
+	if hb1.conn then table.insert(tbl10, hb1.conn) end
+end
+
+v_armTab:CreateToggle({
+	Name = "Enable Method 1",
+	CurrentValue = false,
+	Callback = function(val)
+		hb1.on = val
+		if val then hb1_start() else hb1_cleanup() end
+	end
+})
+v_armTab:CreateInput({
+	Name = "Reach Size (1-50)",
+	PlaceholderText = "Default: 10",
+	Default = "10",
+	Callback = function(val)
+		hb1.dist = math.clamp(tonumber(val) or hb1.dist, 1, 50)
+		if hb1.on then hb1_start() end
+	end
+})
+v_armTab:CreateToggle({
+	Name = "Show Hitbox M1",
+	CurrentValue = false,
+	Callback = function(val)
+		hb1.show = val
+		for _, p in ipairs(hb1.parts) do
+			if p and p.Parent then p.Transparency = val and 0.5 or 1 end
+		end
+	end
+})
+
+
+v_armTab:CreateSection("Method 2 — Slider Size")
+v_armTab:CreateParagraph({Title = "Method 2", Content = "Use slider to adjust arm reach size (1-50)."})
+
+local hb2 = {on = false, dist = 10, show = false, conn = nil, parts = {}}
+
+local function hb2_cleanup()
+	if hb2.conn then pcall(function() hb2.conn:Disconnect() end) hb2.conn = nil end
+	for _, p in ipairs(hb2.parts) do pcall(function() p:Destroy() end) end
+	hb2.parts = {}
+end
+
+local function hb2_start()
+	hb2_cleanup()
+	if not hb2.on then return end
+	local ch = LocalPlayer.Character
+	if not ch then return end
+	for _, arm in ipairs(hb_getArms(ch)) do
+		local p = Instance.new("Part")
+		p.Name = "Shadow_HB2_" .. arm.Name
+		p.Anchored = false
+		p.CanCollide = false
+		p.Massless = true
+		p.Size = Vector3.new(hb2.dist, hb2.dist, hb2.dist)
+		p.Transparency = hb2.show and 0.5 or 1
+		p.Color = Color3.fromRGB(220, 220, 220)
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = p
+		w.Part1 = arm
+		w.Parent = p
+		p.CFrame = arm.CFrame
+		p.Parent = workspace
+		table.insert(hb2.parts, p)
+	end
+	hb2.conn = RunService.Heartbeat:Connect(function()
+		local ball = func25()
+		if not ball then return end
+		for _, p in ipairs(hb2.parts) do
+			if p and p.Parent then
+				p.Size = Vector3.new(hb2.dist, hb2.dist, hb2.dist)
+				firetouchinterest(p, ball, 0)
+				firetouchinterest(p, ball, 1)
+			end
+		end
+	end)
+	if hb2.conn then table.insert(tbl10, hb2.conn) end
+end
+
+v_armTab:CreateToggle({
+	Name = "Enable Method 2",
+	CurrentValue = false,
+	Callback = function(val)
+		hb2.on = val
+		if val then hb2_start() else hb2_cleanup() end
+	end
+})
+v_armTab:CreateSlider({
+	Name = "Reach Size",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 10,
+	Callback = function(val)
+		hb2.dist = val
+		for _, p in ipairs(hb2.parts) do
+			if p and p.Parent then p.Size = Vector3.new(val, val, val) end
+		end
+	end
+})
+v_armTab:CreateToggle({
+	Name = "Show Hitbox M2",
+	CurrentValue = false,
+	Callback = function(val)
+		hb2.show = val
+		for _, p in ipairs(hb2.parts) do
+			if p and p.Parent then p.Transparency = val and 0.5 or 1 end
+		end
+	end
+})
+
+
+v_armTab:CreateSection("Method 3 — X / Y / Z")
+v_armTab:CreateParagraph({Title = "Method 3", Content = "Control X, Y and Z arm reach size independently (1-50 each)."})
+
+local hb3 = {on = false, x = 10, y = 10, z = 10, show = false, conn = nil, parts = {}}
+
+local function hb3_cleanup()
+	if hb3.conn then pcall(function() hb3.conn:Disconnect() end) hb3.conn = nil end
+	for _, p in ipairs(hb3.parts) do pcall(function() p:Destroy() end) end
+	hb3.parts = {}
+end
+
+local function hb3_start()
+	hb3_cleanup()
+	if not hb3.on then return end
+	local ch = LocalPlayer.Character
+	if not ch then return end
+	for _, arm in ipairs(hb_getArms(ch)) do
+		local p = Instance.new("Part")
+		p.Name = "Shadow_HB3_" .. arm.Name
+		p.Anchored = false
+		p.CanCollide = false
+		p.Massless = true
+		p.Size = Vector3.new(hb3.x, hb3.y, hb3.z)
+		p.Transparency = hb3.show and 0.5 or 1
+		p.Color = Color3.fromRGB(200, 200, 200)
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = p
+		w.Part1 = arm
+		w.Parent = p
+		p.CFrame = arm.CFrame
+		p.Parent = workspace
+		table.insert(hb3.parts, p)
+	end
+	hb3.conn = RunService.Heartbeat:Connect(function()
+		local ball = func25()
+		if not ball then return end
+		for _, p in ipairs(hb3.parts) do
+			if p and p.Parent then
+				p.Size = Vector3.new(hb3.x, hb3.y, hb3.z)
+				firetouchinterest(p, ball, 0)
+				firetouchinterest(p, ball, 1)
+			end
+		end
+	end)
+	if hb3.conn then table.insert(tbl10, hb3.conn) end
+end
+
+v_armTab:CreateToggle({
+	Name = "Enable Method 3",
+	CurrentValue = false,
+	Callback = function(val)
+		hb3.on = val
+		if val then hb3_start() else hb3_cleanup() end
+	end
+})
+v_armTab:CreateSlider({
+	Name = "Reach X",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 10,
+	Callback = function(val) hb3.x = val end
+})
+v_armTab:CreateSlider({
+	Name = "Reach Y",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 10,
+	Callback = function(val) hb3.y = val end
+})
+v_armTab:CreateSlider({
+	Name = "Reach Z",
+	Range = {1, 50},
+	Increment = 1,
+	CurrentValue = 10,
+	Callback = function(val) hb3.z = val end
+})
+v_armTab:CreateToggle({
+	Name = "Show Hitbox M3",
+	CurrentValue = false,
+	Callback = function(val)
+		hb3.show = val
+		for _, p in ipairs(hb3.parts) do
+			if p and p.Parent then p.Transparency = val and 0.5 or 1 end
+		end
+	end
+})
+
+
+end
+
+do
+
+
+v18 = Window:CreateTab({Name = "Xeno & Solara Reach", Desc = "Leg reach", Icon = "settings-2"})
+v18:CreateSection("Xeno & Solara Reach")
+
+tbl4 = {on = false, dist = 16}
+local flag_xeno = false
+local connection11
+local RightHip
+
+local function func12()
+	if tbl4.on then return end
+	tbl4.on = true
+	flag_xeno = true
+	local v1_ch = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local v1_hrp = v1_ch:WaitForChild("HumanoidRootPart")
+	local RightLeg = v1_ch:WaitForChild("Right Leg")
+	if v1_ch:FindFirstChild("Right Leg") then v1_ch["Right Leg"].Transparency = 1 end
+	if v1_ch:FindFirstChild("Left Leg") then v1_ch["Left Leg"].Transparency = 1 end
+	RightHip = v1_ch:FindFirstChild("Right Hip", true)
+	if RightHip then RightHip.Enabled = false end
+
+	connection11 = RunService.RenderStepped:Connect(function()
+		local v1_b = func3()
+		if not v1_b or not v1_hrp or not RightLeg then return end
+		local v2_delta = v1_b.Position - v1_hrp.Position
+		if v2_delta.Magnitude <= tbl4.dist then
+			RightLeg.CFrame = v1_b.CFrame
+		else
+			RightLeg.CFrame = CFrame.new(v1_hrp.Position + v2_delta.Unit * tbl4.dist)
+		end
+	end)
+end
+
+local function func13()
+	tbl4.on = false
+	flag_xeno = false
+	if connection11 then
+		connection11:Disconnect()
+		connection11 = nil
+	end
+	local Character = LocalPlayer.Character
+	if Character then
+		if Character:FindFirstChild("Right Leg") then Character["Right Leg"].Transparency = 0 end
+		if Character:FindFirstChild("Left Leg") then Character["Left Leg"].Transparency = 0 end
+	end
+	if RightHip then
+		RightHip.Enabled = true
+		RightHip = nil
+	end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+	tbl4.on = false
+	RightHip = nil
+	if connection11 then
+		connection11:Disconnect()
+		connection11 = nil
+	end
+	if flag_xeno then
+		task.wait(0.25)
+		local v1_c = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+		if v1_c:WaitForChild("Humanoid").RigType == Enum.HumanoidRigType.R6 then
+			v1_c["Right Leg"].Transparency = 1
+			v1_c["Left Leg"].Transparency = 1
+			v1_c["Left Leg"].Massless = true
+			local p_ll = Instance.new("Part", v1_c)
+			p_ll.Name = "Left Leg"
+			p_ll.CanCollide = false
+			p_ll.Color = v1_c["Left Leg"].Color
+			p_ll.Size = Vector3.new(1, 2, 1)
+			p_ll.Locked = true
+			p_ll.Position = v1_c["Left Leg"].Position
+			local att_l = Instance.new("Attachment", p_ll)
+			att_l.Name = "LeftFootAttachment"
+			att_l.Position = Vector3.new(0, -1, 0)
+			local mot_l = Instance.new("Motor6D", v1_c.Torso)
+			mot_l.Name = "Fake Left Hip"
+			mot_l.C0 = CFrame.new(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+			mot_l.C1 = CFrame.new(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+			mot_l.MaxVelocity = 0.1
+			mot_l.Part0 = v1_c.Torso
+			mot_l.Part1 = p_ll
+
+			v1_c["Right Leg"].Massless = true
+			local p_rl = Instance.new("Part", v1_c)
+			p_rl.Name = "Right Leg"
+			p_rl.CanCollide = false
+			p_rl.Color = v1_c["Right Leg"].Color
+			p_rl.Size = Vector3.new(1, 2, 1)
+			p_rl.Locked = true
+			p_rl.Position = v1_c["Right Leg"].Position
+			local att_r = Instance.new("Attachment", p_rl)
+			att_r.Name = "RightFootAttachment"
+			att_r.Position = Vector3.new(0, -1, 0)
+			local mot_r = Instance.new("Motor6D", v1_c.Torso)
+			mot_r.Name = "Fake Right Hip"
+			mot_r.C0 = CFrame.new(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0)
+			mot_r.C1 = CFrame.new(0.5, 1, 0, 0, 0, 1, 0, -1, 0, 0)
+			mot_r.MaxVelocity = 0.1
+			mot_r.Part0 = v1_c.Torso
+			mot_r.Part1 = p_rl
+		end
+		func12()
+	end
+end)
+
+v19 = v18:CreateToggle({
+	Name = "Enable / Disable Reach",
+	CurrentValue = false,
+	Callback = function(arg1)
+		if arg1 then func12() else func13() end
+	end,
+})
+
+v20 = v18:CreateSlider({
+	Name = "Reach Size",
+	Range = {1, 25},
+	Increment = 1,
+	CurrentValue = 16,
+	Callback = function(arg1) tbl4.dist = arg1 end,
+})
+
+v18:CreateButton({
+	Name = "Fake Legs",
+	Callback = function()
+		local v1_fl = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+		if v1_fl:WaitForChild("Humanoid").RigType == Enum.HumanoidRigType.R6 then
+			v1_fl["Right Leg"].Transparency = 1
+			v1_fl["Left Leg"].Transparency = 1
+			v1_fl["Left Leg"].Massless = true
+			local p_l = Instance.new("Part", v1_fl)
+			p_l.Name = "Left Leg"
+			p_l.CanCollide = false
+			p_l.Color = v1_fl["Left Leg"].Color
+			p_l.Size = Vector3.new(1, 2, 1)
+			p_l.Locked = true
+			p_l.Position = v1_fl["Left Leg"].Position
+			local att_l = Instance.new("Attachment", p_l)
+			att_l.Name = "LeftFootAttachment"
+			att_l.Position = Vector3.new(0, -1, 0)
+			local mot_l = Instance.new("Motor6D", v1_fl.Torso)
+			mot_l.Name = "Fake Left Hip"
+			mot_l.C0 = CFrame.new(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+			mot_l.C1 = CFrame.new(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+			mot_l.MaxVelocity = 0.1
+			mot_l.Part0 = v1_fl.Torso
+			mot_l.Part1 = p_l
+
+			v1_fl["Right Leg"].Massless = true
+			local p_r = Instance.new("Part", v1_fl)
+			p_r.Name = "Right Leg"
+			p_r.CanCollide = false
+			p_r.Color = v1_fl["Right Leg"].Color
+			p_r.Size = Vector3.new(1, 2, 1)
+			p_r.Locked = true
+			p_r.Position = v1_fl["Right Leg"].Position
+			local att_r = Instance.new("Attachment", p_r)
+			att_r.Name = "RightFootAttachment"
+			att_r.Position = Vector3.new(0, -1, 0)
+			local mot_r = Instance.new("Motor6D", v1_fl.Torso)
+			mot_r.Name = "Fake Right Hip"
+			mot_r.C0 = CFrame.new(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0)
+			mot_r.C1 = CFrame.new(0.5, 1, 0, 0, 0, 1, 0, -1, 0, 0)
+			mot_r.MaxVelocity = 0.1
+			mot_r.Part0 = v1_fl.Torso
+			mot_r.Part1 = p_r
+		end
+	end,
+})
+
+
+end
+
+do
+
+
+v21 = Window:CreateTab({Name = "Head Reach & Moss", Desc = "Head reach", Icon = "headphones"})
+v21:CreateSection("Head Reach & Moss")
+v21:CreateParagraph({Title = "Head Reach", Content = "wallah best."})
+
+function func14(arg1)
+	return tostring(arg1):gsub("^DFInt", ""):gsub("^DFFlag", ""):gsub("FString", ""):gsub("FLog", ""):gsub("^FFlag", ""):gsub("^DFint", ""):gsub("^FInt", "")
+end
+
+local v47
+local function func15(arg1, arg2, arg3, arg4, arg5, arg6)
+	if v47 then task.cancel(v47) end
+	v47 = task.spawn(function()
+		while true do
+			local str_tt = "DFIntTargetTimeDelayFacctorTenths"
+			if setfflag then
+				func(function()
+					local v1_s = func14(str_tt)
+					if getfflag(v1_s) ~= nil then
+						setfflag(v1_s, arg1)
+					elseif getfflag(str_tt) ~= nil then
+						setfflag(str_tt, arg1)
+					end
+				end)
+			end
+			local str_in = "FIntInterpolationMaxDelayMSec"
+			if setfflag then
+				func(function()
+					local v1_s = func14(str_in)
+					if getfflag(v1_s) ~= nil then
+						setfflag(v1_s, arg3)
+					elseif getfflag(str_in) ~= nil then
+						setfflag(str_in, arg3)
+					end
+				end)
+			end
+			task.wait(20)
+		end
+	end)
+
+	local Head
+	local v1_ball
+	local flag_m = false
+	local Character = LocalPlayer.Character
+	if Character then Head = Character:FindFirstChild("Head") end
+
+	LocalPlayer.CharacterAdded:Connect(function(arg1_ch)
+		task.wait()
+		if arg1_ch then Head = arg1_ch:FindFirstChild("Head") end
+		arg1_ch.ChildAdded:Connect(function()
+			if arg1_ch then Head = arg1_ch:FindFirstChild("Head") end
+		end)
+	end)
+
+	local conn_head = RunService.PreSimulation:Connect(function()
+		if not Head then return end
+		local v2_b = v1_ball
+		if not (v2_b and v2_b.Parent) then
+			v1_ball = func3()
+			v2_b = v1_ball
+		end
+		if not v2_b then return end
+		local PosB = v2_b.Position
+		local PosH = Head.Position
+		local dx = PosB.X - PosH.X
+		local dy = PosB.Y - PosH.Y
+		local dz = PosB.Z - PosH.Z
+		if dx >= -arg4 and dx <= arg4 and dz >= -arg5 and dz <= arg5 and dy >= 1 and dy <= arg6 then
+			firetouchinterest(v2_b, Head, 0)
+			firetouchinterest(v2_b, Head, 1)
+			if not flag_m then
+				flag_m = true
+				if setfflag then
+					local s_key = func14("DFIntTargetTimeDelayFacctorTenths")
+					func(function()
+						if getfflag(s_key) ~= nil then setfflag(s_key, arg2) end
+					end)
+				end
+			end
+		elseif flag_m then
+			flag_m = false
+			if setfflag then
+				local s_key = func14("DFIntTargetTimeDelayFacctorTenths")
+				func(function()
+					if getfflag(s_key) ~= nil then setfflag(s_key, arg1) end
+				end)
+			end
+		end
+	end)
+	table.insert(tbl10, conn_head)
+end
+
+v21:CreateButton({Name = "Moss 15%", Callback = function() func15("13", "9", "90", 2.5, 1.5, 3) end})
+v21:CreateButton({Name = "Moss 25%", Callback = function() func15("12", "8", "85", 2.7, 1.7, 3.4) end})
+v21:CreateButton({Name = "Moss 50%", Callback = function() func15("10", "6", "75", 3.1, 2.3, 4.2) end})
+v21:CreateButton({Name = "Moss 75%", Callback = function() func15("8", "3", "67", 3.6, 2.9, 5.1) end})
+v21:CreateButton({Name = "Moss 100%", Callback = function() func15("7", "0", "60", 4, 3.5, 6) end})
+
+
+v21:CreateSection("Configurable Mossing")
+v21:CreateParagraph({Title = "Configurable Mossing", Content = "Ground, jump-leg, and head-reach values from Script 2."})
+
+local tbl15 = {on = false, ground = 6, jump = 6, head = new(7, 7, 6), spike = 60, forward = 90, connection = nil}
+
+local function func31()
+	if tbl15.connection then
+		func(function() tbl15.connection:Disconnect() end)
+	end
+	tbl15.connection = nil
+	if not tbl15.on then return end
+
+	local conn = RunService.Heartbeat:Connect(function()
+		local Character = LocalPlayer.Character
+		local v1_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+		local v2_hum = Character and Character:FindFirstChildOfClass("Humanoid")
+		local v3_b = func25()
+		if not (Character and v1_hrp and v2_hum and v3_b) then return end
+		local dx = v3_b.Position.X - v1_hrp.Position.X
+		local dy = v3_b.Position.Y - v1_hrp.Position.Y
+		local dz = v3_b.Position.Z - v1_hrp.Position.Z
+		local inAir = v2_hum.FloorMaterial == Enum.Material.Air
+		if dy > 1.5 and abs(dx) <= tbl15.head.X and abs(dz) <= tbl15.head.Z and dy <= tbl15.head.Y then
+			func27(v3_b, Character:FindFirstChild("Head") or v1_hrp)
+		end
+		local reachBound = inAir and tbl15.jump or tbl15.ground
+		if abs(dx) <= reachBound and abs(dy) <= reachBound and abs(dz) <= reachBound then
+			if inAir then
+				local cam = workspace.CurrentCamera
+				local lv = cam and cam.CFrame.LookVector
+				if lv then
+					v3_b.AssemblyLinearVelocity = new(lv.X * tbl15.forward, -tbl15.spike, lv.Z * tbl15.forward)
+				end
+			end
+			func27(v3_b, v1_hrp)
+		end
+	end)
+	if conn then table.insert(tbl10, conn) end
+	tbl15.connection = conn
+end
+
+v21:CreateToggle({
+	Name = "Configurable Mossing",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl15.on = arg1
+		func31()
+	end,
+})
+
+v21:CreateSlider({
+	Name = "Head Reach X",
+	Range = {1, 15},
+	Increment = 1,
+	CurrentValue = 7,
+	Callback = function(arg1)
+		tbl15.head = new(arg1, tbl15.head.Y, tbl15.head.Z)
+	end,
+})
+
+v21:CreateSlider({
+	Name = "Head Reach Y",
+	Range = {1, 15},
+	Increment = 1,
+	CurrentValue = 7,
+	Callback = function(arg1)
+		tbl15.head = new(tbl15.head.X, arg1, tbl15.head.Z)
+	end,
+})
+
+v21:CreateSlider({
+	Name = "Head Reach Z",
+	Range = {1, 15},
+	Increment = 1,
+	CurrentValue = 6,
+	Callback = function(arg1)
+		tbl15.head = new(tbl15.head.X, tbl15.head.Y, arg1)
+	end,
+})
+
+v21:CreateButton({
+	Name = "Reset Moss Values",
+	Callback = function()
+		tbl15.ground = 6
+		tbl15.jump = 6
+		tbl15.head = new(7, 7, 6)
+	end,
+})
+
+
+end
+
+do
+
+
+v22 = Window:CreateTab({Name = "React", Desc = "React delay", Icon = "smile-plus"})
+v22:CreateSection("React")
+v22:CreateParagraph({
+	Title = "React",
+	Content = "15% = highest delay (safer), 100% = lowest delay (most aggressive).",
+})
+
+local v48
+local function applyReact(tt, interp)
+	local function strip(k)
+		return k:gsub("^DFInt", ""):gsub("^DFFlag", ""):gsub("FString", ""):gsub("FLog", ""):gsub("^FFlag", ""):gsub("^DFint", ""):gsub("^FInt", "")
+	end
+	if v48 then task.cancel(v48) end
+	v48 = task.spawn(function()
+		local flags = {
+			["DFIntTargetTimeDelayFacctorTenths"] = tt,
+			["FIntInterpolationMaxDelayMSec"] = interp,
+		}
+		local function apply()
+			if not setfflag then return end
+			for k, v in pairs(flags) do
+				local ck = strip(k)
+				pcall(function()
+					if getfflag(ck) ~= nil then
+						setfflag(ck, v)
+					elseif getfflag(k) ~= nil then
+						setfflag(k, v)
+					end
+				end)
+			end
+		end
+		while true do
+			apply()
+			task.wait(20)
+		end
+	end)
+end
+
+v22:CreateButton({Name = "React 15%", Desc = "Delay: 13 | Interp: 90 (Highest delay, safer)", Callback = function() applyReact("13", "90") end})
+v22:CreateButton({Name = "React 25%", Desc = "Delay: 12 | Interp: 85 (Mild delay reduction)", Callback = function() applyReact("12", "85") end})
+v22:CreateButton({Name = "React 50%", Desc = "Delay: 10 | Interp: 75 (Balanced / medium)", Callback = function() applyReact("10", "75") end})
+v22:CreateButton({Name = "React 75%", Desc = "Delay: 8 | Interp: 67 (Fast reaction, competitive)", Callback = function() applyReact("8", "67") end})
+v22:CreateButton({Name = "React 100%", Desc = "Delay: 7 | Interp: 60 (Lowest delay, most aggressive)", Callback = function() applyReact("7", "60") end})
+
+
+v22:CreateSection("Script 2 React Helpers")
+tbl16 = {movement = false, guard = false, noCollision = false, esp = false, bigHead = false}
+tbl16.moveConnection = nil
+tbl16.guardConnection = nil
+tbl16.collisionConnection = nil
+tbl16.moveKeys = {W = false, A = false, S = false, D = false}
+tbl16.espConnections = {}
+
+local function func32(arg1, arg2)
+	if arg1 == Enum.KeyCode.W then tbl16.moveKeys.W = arg2
+	elseif arg1 == Enum.KeyCode.A then tbl16.moveKeys.A = arg2
+	elseif arg1 == Enum.KeyCode.S then tbl16.moveKeys.S = arg2
+	elseif arg1 == Enum.KeyCode.D then tbl16.moveKeys.D = arg2 end
+end
+
+local c_ib = UserInputService.InputBegan:Connect(function(arg1, arg2)
+	if arg2 then return end
+	func32(arg1.KeyCode, true)
+end)
+table.insert(tbl10, c_ib)
+
+local c_ie = UserInputService.InputEnded:Connect(function(arg1)
+	func32(arg1.KeyCode, false)
+end)
+table.insert(tbl10, c_ie)
+
+local function func33()
+	if tbl16.moveConnection then func(function() tbl16.moveConnection:Disconnect() end) end
+	tbl16.moveConnection = nil
+	if not tbl16.movement then return end
+	local conn = RunService.Heartbeat:Connect(function()
+		local Character = LocalPlayer.Character
+		local v1_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+		if not v1_hrp then return end
+		local v2_v = zero
+		if tbl16.moveKeys.W then v2_v = v2_v + v1_hrp.CFrame.LookVector * 0.0075 end
+		if tbl16.moveKeys.S then v2_v = v2_v - v1_hrp.CFrame.LookVector * 0.0075 end
+		if tbl16.moveKeys.A then v2_v = v2_v - v1_hrp.CFrame.RightVector * 0.0075 end
+		if tbl16.moveKeys.D then v2_v = v2_v + v1_hrp.CFrame.RightVector * 0.0075 end
+		if v2_v.Magnitude > 0 then v1_hrp.CFrame = v1_hrp.CFrame + v2_v end
+	end)
+	table.insert(tbl10, conn)
+	tbl16.moveConnection = conn
+end
+
+local function func34()
+	local Character = LocalPlayer.Character
+	local v1_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+	if not v1_hrp then return nil end
+	local v4_pl = nil
+	local huge = math.huge
+	for _, v2_pl in ipairs(Players:GetPlayers()) do
+		local ch = v2_pl.Character
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if v2_pl ~= LocalPlayer and hrp then
+			local mag = (v1_hrp.Position - hrp.Position).Magnitude
+			if mag < huge then
+				v4_pl = v2_pl
+				huge = mag
+			end
+		end
+	end
+	return v4_pl
+end
+
+local function func35()
+	local Character = LocalPlayer.Character
+	local v1_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+	local Goals = workspace:FindFirstChild("Goals")
+	if not (v1_hrp and Goals) then return nil end
+	local v4_g = nil
+	local huge = math.huge
+	for _, v2_gn in ipairs({"GK_A", "GK_B"}) do
+		local v3_gp = Goals:FindFirstChild(v2_gn)
+		if v3_gp and v3_gp:IsA("BasePart") then
+			local mag = (v1_hrp.Position - v3_gp.Position).Magnitude
+			if mag < huge then
+				v4_g = v3_gp
+				huge = mag
+			end
+		end
+	end
+	return v4_g
+end
+
+local function func36()
+	if tbl16.guardConnection then func(function() tbl16.guardConnection:Disconnect() end) end
+	tbl16.guardConnection = nil
+	if not tbl16.guard then return end
+	local conn = RunService.Heartbeat:Connect(function()
+		local v1_g = func35()
+		local v2_pl = func34()
+		local v3_ehrp = v2_pl and v2_pl.Character and v2_pl.Character:FindFirstChild("HumanoidRootPart")
+		local Character = LocalPlayer.Character
+		local v4_hum = Character and Character:FindFirstChildOfClass("Humanoid")
+		if v1_g and v3_ehrp and v4_hum then
+			local v5_diff = v1_g.Position - v3_ehrp.Position
+			if v5_diff.Magnitude > 0 then
+				v4_hum:MoveTo(v3_ehrp.Position + v5_diff.Unit * 7.2)
+			end
+		end
+	end)
+	table.insert(tbl10, conn)
+	tbl16.guardConnection = conn
+end
+
+local function func37()
+	if tbl16.collisionConnection then func(function() tbl16.collisionConnection:Disconnect() end) end
+	tbl16.collisionConnection = nil
+	if not tbl16.noCollision then return end
+	local conn = RunService.Heartbeat:Connect(function()
+		for _, v1_pl in ipairs(Players:GetPlayers()) do
+			if v1_pl ~= LocalPlayer then
+				local v2_m = workspace:FindFirstChild(v1_pl.Name)
+				if v2_m then
+					local legs = v2_m:FindFirstChild("Legs")
+					local weld = legs and legs:FindFirstChild("Weld")
+					if weld then func(weld.Destroy, weld) end
+					for _, v4_bp in ipairs(v2_m:GetChildren()) do
+						if v4_bp:IsA("BasePart") then v4_bp.CanCollide = false end
+					end
+				end
+			end
+		end
+	end)
+	table.insert(tbl10, conn)
+	tbl16.collisionConnection = conn
+end
+
+local tbl17 = {
+	Shoot = Color3.fromRGB(255, 0, 0),
+	Pass = Color3.fromRGB(0, 255, 0),
+	Long = Color3.fromRGB(0, 0, 255),
+	Tackle = Color3.fromRGB(255, 255, 0),
+	Dribble = Color3.fromRGB(255, 165, 0),
+	Clear = Color3.fromRGB(120, 81, 169),
+	TI = Color3.fromRGB(255, 255, 255),
+}
+
+function func38()
+	for _, v1_pl in ipairs(Players:GetPlayers()) do
+		local ch = v1_pl.Character
+		local head = ch and ch:FindFirstChild("Head")
+		local bb = head and head:FindFirstChild("TPS_ToolBillboard")
+		if bb then bb:Destroy() end
+	end
+	for _, v4_c in ipairs(tbl16.espConnections) do
+		if v4_c then func(function() v4_c:Disconnect() end) end
+	end
+	tbl16.espConnections = {}
+end
+
+local function func39(arg1)
+	if arg1 == LocalPlayer then return end
+	local ch = arg1.Character
+	local head = ch and ch:FindFirstChild("Head")
+	if not head or head:FindFirstChild("TPS_ToolBillboard") then return end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "TPS_ToolBillboard"
+	bb.Adornee = head
+	bb.AlwaysOnTop = true
+	bb.Size = UDim2.fromOffset(200, 50)
+	bb.StudsOffset = new(0, -8, 0)
+	bb.Parent = head
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.TextStrokeTransparency = 0.5
+	lbl.TextScaled = true
+	lbl.Parent = bb
+	table.insert(tbl11, bb)
+
+	local conn1 = RunService.Heartbeat:Connect(function()
+		if not (tbl16.esp and bb.Parent) then return end
+		local p_model = workspace:FindFirstChild(arg1.Name)
+		local tool = p_model and p_model:FindFirstChildOfClass("Tool")
+		lbl.Text = tool and tool.Name or "No Tool"
+		lbl.TextColor3 = tool and tbl17[tool.Name] or Color3.new(1, 1, 1)
+	end)
+	table.insert(tbl10, conn1)
+	table.insert(tbl16.espConnections, conn1)
+
+	local conn2 = RunService.RenderStepped:Connect(function()
+		if not bb.Parent then return end
+		local cam = workspace.CurrentCamera
+		local dist = cam and (head.Position - cam.CFrame.Position).Magnitude or 10
+		bb.Size = UDim2.fromOffset(clamp(200 / math.max(dist / 10, 1), 50, 200), 50)
+	end)
+	table.insert(tbl10, conn2)
+	table.insert(tbl16.espConnections, conn2)
+end
+
+local function func40()
+	func38()
+	if not tbl16.esp then return end
+	for _, pl in ipairs(Players:GetPlayers()) do func39(pl) end
+end
+
+local c_pa = Players.PlayerAdded:Connect(function(arg1_pl)
+	local conn = arg1_pl.CharacterAdded:Connect(function()
+		if tbl16.esp then task.wait() func39(arg1_pl) end
+	end)
+	table.insert(tbl10, conn)
+end)
+table.insert(tbl10, c_pa)
+
+local v53 = nil
+local function func41(arg1)
+	tbl16.bigHead = arg1
+	local Character = LocalPlayer.Character
+	local head = Character and Character:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then return end
+	if arg1 then
+		v53 = v53 or {Size = head.Size, Transparency = head.Transparency, Massless = head.Massless, CanCollide = head.CanCollide}
+		head.Size = new(3.21, 3.21, 3.21)
+		head.Transparency = 0.4
+		head.Massless = true
+		head.CanCollide = false
+	elseif v53 then
+		head.Size = v53.Size
+		head.Transparency = v53.Transparency
+		head.Massless = v53.Massless
+		head.CanCollide = v53.CanCollide
+		v53 = nil
+	end
+end
+
+v22:CreateToggle({Name = "React Keyboard Movement", CurrentValue = false, Callback = function(v) tbl16.movement = v func33() end})
+v22:CreateToggle({Name = "React Goal Guard", CurrentValue = false, Callback = function(v) tbl16.guard = v func36() end})
+v22:CreateToggle({Name = "React Player Collision Bypass", CurrentValue = false, Callback = function(v) tbl16.noCollision = v func37() end})
+v22:CreateToggle({Name = "React Tool ESP", CurrentValue = false, Callback = function(v) tbl16.esp = v func40() end})
+v22:CreateToggle({Name = "React Big Head", CurrentValue = false, Callback = function(v) func41(v) end})
+v22:CreateButton({
+	Name = "Re-run React Remote Cleanup",
+	Callback = function()
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+		for _, v2 in ipairs(ReplicatedStorage:GetChildren()) do
+			if v2:IsA("RemoteEvent") and v2.Name:match("[%W_]+") then v2:Destroy() end
+		end
+		v1:Notify({Title = "React Cleanup", Content = "Cleanup complete", Duration = 2})
+	end
+})
+
+
+end
+
+do
+
+
+v23 = Window:CreateTab({Name = "Xeno Moss", Desc = "Moss for Xeno & Solara", Icon = "zap"})
+v23:CreateSection("Xeno Moss")
+v23:CreateParagraph({Title = "Xeno Moss", Content = "Moss for Xeno & Solara. Pick your %. Higher % = bigger hitbox."})
+
+local v49
+local function func16(arg1, arg2, arg3, arg4)
+	if v49 then v49:Disconnect() v49 = nil end
+	local function checkOverlap(p1, s1, p2, s2)
+		local min1 = p1.Position - s1 / 2
+		local max1 = p1.Position + s1 / 2
+		local min2 = p2.Position - s2 / 2
+		local max2 = p2.Position + s2 / 2
+		return min1.X <= max2.X and max1.X >= min2.X and min1.Y <= max2.Y and max1.Y >= min2.Y and min1.Z <= max2.Z and max1.Z >= min2.Z
+	end
+
+	local animation = Instance.new("Animation")
+	animation.AnimationId = "rbxassetid://301501585"
+	local animTrack
+
+	local function playAnim()
+		local Character = LocalPlayer.Character
+		if not Character then return end
+		local hum = Character:FindFirstChildOfClass("Humanoid")
+		if not hum or (animTrack and animTrack.IsPlaying) then return end
+		func(function()
+			animTrack = hum:LoadAnimation(animation)
+			animTrack:Play()
+		end)
+	end
+
+	local function fireHeader()
+		local tpsBall = func25()
+		if not tpsBall then return end
+		local FE = workspace:FindFirstChild("FE")
+		local hdr = FE and FE:FindFirstChild("System") and FE.System:FindFirstChild("Header")
+		if not hdr then return end
+		hdr:FireServer(LocalPlayer.UserId, tpsBall, "Rock'n'roll Star", "NeverFearTruth", "power=95/100")
+	end
+
+	local flag_xm = false
+	local flag1_xm = false
+
+	v49 = RunService.Heartbeat:Connect(function()
+		local Character = LocalPlayer.Character
+		if not Character then return end
+		local Head = Character:FindFirstChild("Head")
+		local HRP = Character:FindFirstChild("HumanoidRootPart")
+		if not (Head and HRP) then return end
+		local v1_cf = Head.CFrame * CFrame.new(0, arg4, 0)
+		local v_size = Vector3.new(arg1, arg2, arg3)
+		local tbl_balls = {}
+		local bFolder = workspace:FindFirstChild("Balls")
+		if bFolder then
+			for _, v in ipairs(bFolder:GetChildren()) do if v:IsA("BasePart") then table.insert(tbl_balls, v) end end
+		end
+		local tFolder = workspace:FindFirstChild("TPSSystem")
+		if tFolder then
+			for _, v in ipairs(tFolder:GetChildren()) do if v:IsA("BasePart") or v.Name == "TPS" then table.insert(tbl_balls, v) end end
+		end
+
+		local hit = false
+		for _, bPart in ipairs(tbl_balls) do
+			local predPos = bPart.Position + bPart.Velocity * 0.001
+			local predCF = CFrame.new(predPos) * bPart.CFrame.Rotation
+			if bPart.Position.Y >= HRP.Position.Y + 1 then
+				if checkOverlap(v1_cf, v_size, predCF, bPart.Size) then
+					hit = true
+					break
+				end
+			end
+		end
+
+		if hit and not flag_xm and not flag1_xm then
+			flag1_xm = true
+			playAnim()
+			fireHeader()
+			task.delay(0.3, function() flag1_xm = false end)
+		end
+		flag_xm = hit
+	end)
+end
+
+v23:CreateButton({Name = "Xeno Moss 15%", Callback = function() func16(2, 2.8, 3, 1.5) end})
+v23:CreateButton({Name = "Xeno Moss 25%", Callback = function() func16(2.5, 3.2, 3.3, 1.5) end})
+v23:CreateButton({Name = "Xeno Moss 50%", Callback = function() func16(3, 3.8, 3.6, 1.5) end})
+v23:CreateButton({Name = "Xeno Moss 75%", Callback = function() func16(3.5, 4.5, 4.1, 1.5) end})
+v23:CreateButton({Name = "Xeno Moss 100%", Callback = function() func16(4, 5, 4.5, 1.5) end})
+v23:CreateButton({Name = "Stop Xeno Moss", Callback = function() if v49 then v49:Disconnect() v49 = nil end end})
+
+
+end
+
+do
+
+
+v24 = Window:CreateTab({Name = "Flag Func", Desc = "Flag override", Icon = "settings-2"})
+v24:CreateSection("Flag Override")
+
+tbl5 = {tt = "4", interp = "60", s2 = "38720"}
+local v50
+
+local function func17()
+	if not setfflag then return end
+	for k, v1_val in pairs({
+		DFIntTargetTimeDelayFacctorTenths = tbl5.tt,
+		FIntInterpolationMaxDelayMSec = tbl5.interp,
+		DFIntS2PhysicsSenderRate = tbl5.s2,
+	}) do
+		local v2_k = func14(k)
+		func(function()
+			if getfflag(v2_k) ~= nil then
+				setfflag(v2_k, v1_val)
+			elseif getfflag(k) ~= nil then
+				setfflag(k, v1_val)
+			end
+		end)
+	end
+end
+
+v25 = v24:CreateInput({
+	Name = "TargetTimeDelay",
+	PlaceholderText = "DFIntTargetTimeDelayFacctorTenths",
+	Default = tbl5.tt,
+	Callback = function(arg1) if arg1 and arg1 ~= "" then tbl5.tt = arg1 end end
+})
+v25:Set(tbl5.tt)
+
+v26 = v24:CreateInput({
+	Name = "Interpolation",
+	PlaceholderText = "FIntInterpolationMaxDelayMSec",
+	Default = tbl5.interp,
+	Callback = function(arg1) if arg1 and arg1 ~= "" then tbl5.interp = arg1 end end
+})
+v26:Set(tbl5.interp)
+
+v27 = v24:CreateInput({
+	Name = "PhysicsSenderRate",
+	PlaceholderText = "DFIntS2PhysicsSenderRate",
+	Default = tbl5.s2,
+	Callback = function(arg1) if arg1 and arg1 ~= "" then tbl5.s2 = arg1 end end
+})
+v27:Set(tbl5.s2)
+
+v24:CreateButton({
+	Name = "Apply & Lock",
+	Callback = function()
+		if v50 then task.cancel(v50) end
+		v50 = task.spawn(function()
+			while true do
+				func17()
+				task.wait(2)
+			end
+		end)
+	end
+})
+v24:CreateButton({
+	Name = "Unlock",
+	Callback = function()
+		if v50 then task.cancel(v50) v50 = nil end
+	end
+})
+
+v24:CreateSection("Graphics & FPS Flags")
+v24:CreateParagraph({
+	Title = "Graphics Optimization",
+	Content = "Direct real-time FPS optimization: strips textures, turns off stadium lights & all shadows, removes particles, and forces smooth potato performance.",
+})
+
+
+local function applyPartOptimization(v)
+	pcall(function()
+		if v:IsA("BasePart") then
+			v.CastShadow = false
+			v.Material = Enum.Material.SmoothPlastic
+			v.Reflectance = 0
+		elseif v:IsA("Decal") or v:IsA("Texture") then
+			local p = v.Parent
+			if p and p.Name ~= "Head" and not p.Parent:FindFirstChildOfClass("Humanoid") then
+				v.Transparency = 1
+			end
+		elseif v:IsA("Light") then
+			v.Enabled = false
+		elseif v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
+			v.Enabled = false
+		end
+	end)
+end
+
+
+local potatoActive = false
+v24:CreateDropdown({
+	Name = "Texture Quality Flag",
+	Options = {"Lowest (Potato)", "Low (Max FPS)", "Medium", "High (Default)"},
+	CurrentOption = "Low (Max FPS)",
+	Callback = function(opt)
+		local choice = type(opt) == "table" and opt[1] or opt
+		pcall(function()
+			if setfflag then
+				setfflag("DFFlagTextureQualityOverrideEnabled", "True")
+				local valMap = {["Lowest (Potato)"] = "0", ["Low (Max FPS)"] = "1", ["Medium"] = "2", ["High (Default)"] = "3"}
+				setfflag("DFIntTextureQualityOverride", valMap[choice] or "1")
+			end
+			if choice:find("Potato") or choice:find("Low") then
+				settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+				for _, v in ipairs(workspace:GetDescendants()) do
+					if v:IsA("BasePart") then
+						v.Material = Enum.Material.SmoothPlastic
+						v.Reflectance = 0
+					elseif (v:IsA("Decal") or v:IsA("Texture")) and v.Parent and v.Parent.Name ~= "Head" and not v.Parent.Parent:FindFirstChildOfClass("Humanoid") then
+						v.Transparency = 1
+					end
+				end
+			elseif choice == "Medium" then
+				settings().Rendering.QualityLevel = Enum.QualityLevel.Level05
+			else
+				settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic
+			end
+		end)
+		v1:Notify({Title = "Texture Quality", Content = "Set to " .. tostring(choice), Duration = 2})
+	end
+})
+
+
+v24:CreateDropdown({
+	Name = "Anti-Aliasing (MSAA) Flag",
+	Options = {"Off (0x - Best FPS)", "2x MSAA", "4x MSAA (Smooth)", "8x MSAA (Max)"},
+	CurrentOption = "Off (0x - Best FPS)",
+	Callback = function(opt)
+		local choice = type(opt) == "table" and opt[1] or opt
+		local sampleMap = {["Off (0x - Best FPS)"] = "0", ["2x MSAA"] = "2", ["4x MSAA (Smooth)"] = "4", ["8x MSAA (Max)"] = "8"}
+		pcall(function()
+			if setfflag then setfflag("FIntDebugForceMSAASamples", sampleMap[choice] or "0") end
+		end)
+		v1:Notify({Title = "Anti-Aliasing Flag", Content = "MSAA set to " .. tostring(choice), Duration = 2})
+	end
+})
+
+
+v24:CreateToggle({
+	Name = "Remove All Shadows & Lights",
+	CurrentValue = false,
+	Callback = function(val)
+		pcall(function()
+			if setfflag then
+				setfflag("FFlagDebugDisableShadowMapping", val and "True" or "False")
+			end
+			local Lighting = game:GetService("Lighting")
+			Lighting.GlobalShadows = not val
+			Lighting.FogEnd = val and 9e9 or 1000
+			Lighting.ShadowSoftness = val and 0 or 0.5
+			Lighting.Brightness = val and 1 or 2
+
+			for _, v in ipairs(workspace:GetDescendants()) do
+				if v:IsA("BasePart") then
+					v.CastShadow = not val
+				elseif v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then
+					v.Enabled = not val
+				end
+			end
+		end)
+		v1:Notify({Title = "Shadows & Lights", Content = val and "All Shadows & Stadium Lights Removed" or "Shadows Restored", Duration = 2})
+	end
+})
+
+
+v24:CreateToggle({
+	Name = "Disable Post-FX & 3D Grass",
+	CurrentValue = false,
+	Callback = function(val)
+		pcall(function()
+			if setfflag then
+				setfflag("DFFlagDisablePostFx", val and "True" or "False")
+				setfflag("DFIntDebugFRMMaxGrassDistance", val and "0" or "100")
+			end
+			for _, effect in ipairs(game:GetService("Lighting"):GetChildren()) do
+				if effect:IsA("PostEffect") or effect:IsA("BloomEffect") or effect:IsA("BlurEffect") or effect:IsA("SunRaysEffect") or effect:IsA("ColorCorrectionEffect") or effect:IsA("Atmosphere") or effect:IsA("DepthOfFieldEffect") then
+					effect.Enabled = not val
+				end
+			end
+		end)
+		v1:Notify({Title = "Post-FX", Content = val and "Post-FX & Grass Off" or "Post-FX Restored", Duration = 2})
+	end
+})
+
+
+v24:CreateButton({
+	Name = "Full Potato Textures",
+	Desc = "Forces smooth plastic on all field/stadium parts and deletes heavy textures",
+	Callback = function()
+		pcall(function()
+			for _, v in ipairs(workspace:GetDescendants()) do
+				if v:IsA("BasePart") then
+					v.Material = Enum.Material.SmoothPlastic
+					v.Reflectance = 0
+				elseif v:IsA("Decal") or v:IsA("Texture") then
+					local p = v.Parent
+					if p and p.Name ~= "Head" and not p.Parent:FindFirstChildOfClass("Humanoid") then
+						v:Destroy()
+					end
+				end
+			end
+			v1:Notify({Title = "Potato Mode", Content = "All Textures Stripped to Smooth Plastic!", Duration = 2.5})
+		end)
+	end
+})
+
+
+v24:CreateButton({
+	Name = "Remove Particles & Trails",
+	Desc = "Disables all fire, smoke, sparks, trails, beams, and emitters",
+	Callback = function()
+		local count = 0
+		pcall(function()
+			for _, v in ipairs(workspace:GetDescendants()) do
+				if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
+					v.Enabled = false
+					count = count + 1
+				end
+			end
+			v1:Notify({Title = "Particle Cleaner", Content = "Disabled " .. count .. " Particle/Trail Emitters!", Duration = 2.5})
+		end)
+	end
+})
+
+
+v24:CreateButton({
+	Name = "Apply Ultimate FPS Preset",
+	Desc = "One-click: Smooth Plastic + No Shadows + No Lights + No Particles + Lowest Quality",
+	Callback = function()
+		pcall(function()
+			if setfflag then
+				setfflag("DFFlagTextureQualityOverrideEnabled", "True")
+				setfflag("DFIntTextureQualityOverride", "0")
+				setfflag("FIntDebugForceMSAASamples", "0")
+				setfflag("FFlagDebugDisableShadowMapping", "True")
+				setfflag("DFFlagDisablePostFx", "True")
+				setfflag("DFIntDebugFRMMaxGrassDistance", "0")
+			end
+			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+			local Lighting = game:GetService("Lighting")
+			Lighting.GlobalShadows = false
+			Lighting.FogEnd = 9e9
+			Lighting.ShadowSoftness = 0
+			Lighting.Brightness = 1
+			for _, effect in ipairs(Lighting:GetChildren()) do
+				if effect:IsA("PostEffect") or effect:IsA("BloomEffect") or effect:IsA("BlurEffect") or effect:IsA("SunRaysEffect") or effect:IsA("ColorCorrectionEffect") or effect:IsA("Atmosphere") or effect:IsA("DepthOfFieldEffect") then
+					effect.Enabled = false
+				end
+			end
+			for _, v in ipairs(workspace:GetDescendants()) do
+				applyPartOptimization(v)
+			end
+			v1:Notify({Title = "Ultimate FPS", Content = "Ultimate Zero-Lag Preset Active!", Duration = 2.5})
+		end)
+	end
+})
+
+v24:CreateSection("Flag Inject")
+v24:CreateParagraph({
+	Title = "Flag Inject",
+	Content = 'Paste your JSON flags below. Supports any amount. Format: {"FlagName":"value"}',
+})
+
+local v51
+local tbl6 = {}
+
+v24:CreateInput({
+	Name = "Flag JSON",
+	PlaceholderText = "Paste full JSON here",
+	Callback = function(arg1)
+		if not arg1 or arg1 == "" then return end
+		func(function()
+			local v = HttpService:JSONDecode(arg1)
+			if type(v) == "table" then tbl6 = v end
+		end)
+	end
+})
+
+v24:CreateButton({
+	Name = "Inject & Lock All",
+	Callback = function()
+		if v51 then task.cancel(v51) end
+		v51 = task.spawn(function()
+			while true do
+				if setfflag then
+					for k, v1_val in pairs(tbl6) do
+						local v2_clean = func14(k)
+						func(function()
+							if getfflag(v2_clean) ~= nil then
+								setfflag(v2_clean, tostring(v1_val))
+							elseif getfflag(k) ~= nil then
+								setfflag(k, tostring(v1_val))
+							end
+						end)
+					end
+				end
+				task.wait(10)
+			end
+		end)
+	end
+})
+
+v24:CreateButton({
+	Name = "Stop Inject",
+	Callback = function()
+		if v51 then task.cancel(v51) v51 = nil end
+	end
+})
+
+
+end
+
+do
+
+
+v33 = Window:CreateTab({Name = "Helpers", Desc = "Script 2 helpers", Icon = "bot"})
+
+
+v33:CreateSection("Air Dribble")
+v33:CreateParagraph({Title = "Helpers", Content = "Script 2 helper functions, presented with the Shadow UI."})
+
+local tbl18 = {on = false, radius = 13, height = 1.7, strength = 35, damping = 0.5, connection = nil, velocity = nil}
+
+function func42()
+	if tbl18.connection then func(function() tbl18.connection:Disconnect() end) end
+	tbl18.connection = nil
+	if tbl18.velocity then func(function() tbl18.velocity:Destroy() end) end
+	tbl18.velocity = nil
+end
+
+local function func43()
+	func42()
+	if not tbl18.on then return end
+	local bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = new(0, 9000000000, 0)
+	bodyVelocity.Velocity = zero
+	table.insert(tbl11, bodyVelocity)
+	tbl18.velocity = bodyVelocity
+
+	local conn = RunService.Heartbeat:Connect(function()
+		local Character = LocalPlayer.Character
+		local v1_hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+		local v2_b = func25()
+		if not (v1_hrp and v2_b and tbl18.velocity) then return end
+		if (v1_hrp.Position - v2_b.Position).Magnitude <= tbl18.radius then
+			if tbl18.velocity.Parent ~= v1_hrp then tbl18.velocity.Parent = v1_hrp end
+			local v3_vy = (v2_b.Position.Y + tbl18.height - v1_hrp.Position.Y) * tbl18.strength - v1_hrp.AssemblyLinearVelocity.Y * tbl18.damping
+			tbl18.velocity.Velocity = new(0, v3_vy, 0)
+		else
+			tbl18.velocity.Velocity = zero
+			tbl18.velocity.Parent = nil
+		end
+	end)
+	table.insert(tbl10, conn)
+	tbl18.connection = conn
+end
+
+v33:CreateToggle({
+	Name = "Enable Air Dribble Helper",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl18.on = arg1
+		if arg1 then func43() else func42() end
+	end
+})
+v33:CreateInput({
+	Name = "Air Dribble Radius",
+	PlaceholderText = "Input size",
+	Default = "13",
+	Callback = function(arg1) tbl18.radius = tonumber(arg1) or tbl18.radius end
+})
+v33:CreateButton({
+	Name = "ZZZZ Helper",
+	Callback = function()
+		tbl18.radius = 13
+		tbl18.height = 1.7
+		tbl18.strength = 35
+		tbl18.damping = 0.5
+		tbl18.on = true
+		func43()
+	end
+})
+
+
+v33:CreateSection("Ball Modifications")
+tbl21 = {size = 2.6, antiFling = false, prediction = false, collision = false}
+tbl21.predictionConnection = nil
+tbl21.antiFlingConnection = nil
+tbl21.parts = {}
+tbl21.lines = {}
+
+local function func46(arg1_t, arg2_idx, arg3_sz, arg4_col, arg5_tr)
+	local p = arg1_t[arg2_idx]
+	if not p or not p.Parent then
+		local part_m = Instance.new("Part")
+		part_m.Anchored = true
+		part_m.CanCollide = false
+		part_m.Material = Enum.Material.Neon
+		part_m.CastShadow = false
+		part_m.Parent = workspace
+		table.insert(tbl11, part_m)
+		arg1_t[arg2_idx] = part_m
+		p = part_m
+	end
+	p.Size = arg3_sz
+	p.Color = arg4_col
+	p.Transparency = arg5_tr
+	return p
+end
+
+function func47()
+	for _, v in ipairs(tbl21.parts) do if v then v.Transparency = 1 end end
+	for _, v in ipairs(tbl21.lines) do if v then v.Transparency = 1 end end
+end
+
+local function func48()
+	if tbl21.predictionConnection then func(function() tbl21.predictionConnection:Disconnect() end) end
+	tbl21.predictionConnection = nil
+	func47()
+
+	local conn = RunService.Heartbeat:Connect(function()
+		local ball = func25()
+		if not (ball and ball:IsA("BasePart")) then return end
+		local grav = workspace.Gravity
+		local pos = ball.Position
+		local vel = ball.AssemblyLinearVelocity
+		local pts = {}
+		for i = 1, 10 do
+			local t = i * 0.05
+			local p = pos + vel * t + new(0, -0.5 * grav * t * t, 0)
+			pts[i] = p
+			func46(tbl21.parts, i, new(0.3, 0.3, 0.3), Color3.fromRGB(255, 255, 255), 0.4).CFrame = CFrame.new(p)
+		end
+		for i = 1, 9 do
+			local p1 = pts[i]
+			local p2 = pts[i + 1]
+			local seg = p2 - p1
+			func46(tbl21.lines, i, new(0.1, 0.1, seg.Magnitude), Color3.fromRGB(255, 255, 255), 0.6).CFrame = CFrame.new(p1 + seg / 2, p2)
+		end
+		for i = 11, #tbl21.parts do tbl21.parts[i].Transparency = 1 end
+		for i = 10, #tbl21.lines do tbl21.lines[i].Transparency = 1 end
+	end)
+	table.insert(tbl10, conn)
+	tbl21.predictionConnection = conn
+end
+
+v33:CreateSlider({
+	Name = "Ball Size",
+	Range = {1, 10},
+	Increment = 0.1,
+	CurrentValue = 2.6,
+	Callback = function(arg1)
+		tbl21.size = arg1
+		local ball = func25()
+		if ball and ball:IsA("BasePart") then ball.Size = new(arg1, arg1, arg1) end
+	end
+})
+
+v33:CreateToggle({
+	Name = "Anti Ball Fling",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl21.antiFling = arg1
+		if tbl21.antiFlingConnection then
+			func(function() tbl21.antiFlingConnection:Disconnect() end)
+			tbl21.antiFlingConnection = nil
+		end
+		if arg1 then
+			local conn = RunService.Stepped:Connect(function()
+				local Character = LocalPlayer.Character
+				if not Character then return end
+				for _, v in ipairs(Character:GetDescendants()) do
+					if v:IsA("BasePart") and v.CanCollide and (v.Name == "Right Leg" or v.Name == "Right Arm" or v.Name == "Left Arm" or v.Name == "Torso") then
+						v.CanCollide = false
+					end
+				end
+			end)
+			table.insert(tbl10, conn)
+			tbl21.antiFlingConnection = conn
+		end
+	end
+})
+
+v33:CreateToggle({
+	Name = "Ball Prediction",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl21.prediction = arg1
+		if arg1 then
+			func48()
+		else
+			if tbl21.predictionConnection then
+				func(function() tbl21.predictionConnection:Disconnect() end)
+				tbl21.predictionConnection = nil
+			end
+			func47()
+		end
+	end
+})
+
+v33:CreateToggle({
+	Name = "Ball Collision",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl21.collision = arg1
+		func(function()
+			local proxy = workspace:FindFirstChild("ClientBallProxy_TPS")
+			local weld = proxy and proxy:FindFirstChild("ClientBallProxyWeld")
+			if weld then weld.Enabled = not arg1 end
+		end)
+	end
+})
+
+local tbl22 = {
+	Default = {
+		"rbxassetid://1731401359", "rbxassetid://1731401359", "rbxassetid://1731401811",
+		"rbxassetid://1731401811", "rbxassetid://1731401359", "rbxassetid://1731401359"
+	},
+	["Addidas Brazuca"] = {
+		"http://www.roblox.com/asset/?id=137668136", "http://www.roblox.com/asset/?id=137668129",
+		"http://www.roblox.com/asset/?id=137668136", "http://www.roblox.com/asset/?id=137668136",
+		"http://www.roblox.com/asset/?id=137668136", "rbxassetid://1731401359"
+	},
+	["Addidas Jabulani"] = {
+		"http://www.roblox.com/asset/?id=76614961", "http://www.roblox.com/asset/?id=76614961",
+		"http://www.roblox.com/asset/?id=76614961", "http://www.roblox.com/asset/?id=76614961",
+		"http://www.roblox.com/asset/?id=76614961", "http://www.roblox.com/asset/?id=76614961"
+	}
+}
+
+v33:CreateDropdown({
+	Name = "Ball Texture",
+	Options = {"Default", "Addidas Brazuca", "Addidas Jabulani"},
+	CurrentOption = "Default",
+	Callback = function(arg1)
+		local ball = func25()
+		if not (ball and ball:IsA("BasePart")) then return end
+		local key = type(arg1) == "table" and arg1[1] or arg1
+		local textures = tbl22[key]
+		if not textures then return end
+		for i, tex in ipairs(textures) do
+			local dec = ball:FindFirstChild("Decal" .. i)
+			if dec then dec.Texture = tex end
+		end
+	end
+})
+
+local tbl23 = {
+	Default = {"rbxassetid://2516069845", 0.7, 0.7},
+	["OOF !"] = {"rbxassetid://5143383166", 1, 2},
+	Neverloose = {"rbxassetid://6607204501", 0.7, 0.7},
+	Rust = {"rbxassetid://1255040462", 0.7, 0.7},
+	Bruh = {"rbxassetid://4275842574", 0.7, 0.7},
+}
+
+v33:CreateDropdown({
+	Name = "Ball Sound",
+	Options = {"Default", "OOF !", "Neverloose", "Rust", "Bruh"},
+	CurrentOption = "Default",
+	Callback = function(arg1)
+		local ball = func25()
+		if not (ball and ball:IsA("BasePart")) then return end
+		local snd = ball:FindFirstChild("Sound")
+		local key = type(arg1) == "table" and arg1[1] or arg1
+		local data = tbl23[key]
+		if snd and data then
+			snd.SoundId = data[1]
+			snd.PlaybackSpeed = data[2]
+			snd.Volume = data[3]
+		end
+	end
+})
+
+
+v33:CreateSection("Sky Changer")
+local tbl24 = {
+	["Night Sky"] = {"12064107", "12064152", "12064121", "12063984", "12064115", "12064131", 0},
+	["Scary Night"] = {"48020371", "48020144", "48020234", "48020211", "48020254", "48020383", 3000},
+	["Sakura Sky"] = {"271042516", "271077243", "271042556", "271042310", "271042467", "271077958", 1334},
+	["CakeUp Night Sky Galaxy Planets"] = {"15983968922", "15983966825", "15983965025", "15983967420", "15983966246", "15983964246", 3000},
+	["Purple Night Sky"] = {"5084575798", "5084575916", "5103949679", "5103948542", "5103948784", "5084576400", 3000},
+	["Sunset Orange"] = {"458016711", "458016826", "458016532", "458016655", "458016782", "458016792", 3000},
+	["Purple Sky"] = {"570557514", "570557775", "570557559", "570557620", "570557672", "570557727", 3000},
+	["Gray Sky"] = {"18703245834", "18703243349", "18703240532", "18703237556", "18703235430", "18703232671", 3500},
+	["Mountain Sky"] = {"160188495", "160188614", "160188609", "160188589", "160188597", "160188588", 3000},
+	["Pinkie Preppy Sky"] = {"11555017034", "11555013415", "11555010145", "11555006545", "11555000712", "11554996247", 3000},
+	["Mountain Sky 2"] = {"368385273", "48015300", "368388290", "368390615", "368385190", "48015387", 3000},
+	["Sunset Mountain Sky"] = {"17901353811", "17901366771", "17901356262", "17901359687", "17901362326", "17901365106", 3000},
+}
+
+local function func49(name)
+	local v = tbl24[name]
+	if not v then return end
+	local sky = Instance.new("Sky")
+	sky.SkyboxBk = "http://www.roblox.com/asset/?id=" .. v[1]
+	sky.SkyboxDn = "http://www.roblox.com/asset/?id=" .. v[2]
+	sky.SkyboxFt = "http://www.roblox.com/asset/?id=" .. v[3]
+	sky.SkyboxLf = "http://www.roblox.com/asset/?id=" .. v[4]
+	sky.SkyboxRt = "http://www.roblox.com/asset/?id=" .. v[5]
+	sky.SkyboxUp = "http://www.roblox.com/asset/?id=" .. v[6]
+	sky.StarCount = v[7]
+	sky.Parent = game:GetService("Lighting")
+end
+
+for k in pairs(tbl24) do
+	v33:CreateButton({Name = k, Callback = function() func49(k) end})
+end
+
+
+end
+
+do
+
+
+v34 = Window:CreateTab({Name = "Player", Desc = "Script 2 player mods", Icon = "user-round"})
+
+v34:CreateSection("Ping Spoofer")
+
+local CoreGui = game:GetService("CoreGui")
+local pingSpoofActive = false
+local pingSpoofTarget = 25
+local pingSpoofRealistic = true
+local pingSpoofJitter = 5
+local pingSpoofConnections = {}
+
+local function stopPingSpoofer()
+	pingSpoofActive = false
+	for _, item in ipairs(pingSpoofConnections) do
+		if type(item) == "thread" then
+			pcall(task.cancel, item)
+		elseif type(item) == "RBXScriptConnection" then
+			pcall(function() item:Disconnect() end)
+		elseif type(item) == "function" then
+			pcall(item)
+		end
+	end
+	table.clear(pingSpoofConnections)
+	pcall(function() RunService:UnbindFromRenderStep("PingSpoofLock") end)
+
+	pcall(function()
+		local RobloxGui = CoreGui:FindFirstChild("RobloxGui")
+		if RobloxGui then
+			local PerformanceStats = RobloxGui:FindFirstChild("PerformanceStats")
+			if PerformanceStats then
+				for _, child in ipairs(PerformanceStats:GetChildren()) do
+					local TitleLabel = child:FindFirstChild("TitleLabel", true)
+					if TitleLabel and TitleLabel.Text:lower():find("ping") then
+						local PS_BarFrame = child:FindFirstChild("PS_BarFrame", true)
+						if PS_BarFrame then
+							PS_BarFrame.Visible = true
+						end
+						local customGraph = child:FindFirstChild("FinalStableGraph", true)
+						if customGraph then
+							customGraph:Destroy()
+						end
+						break
+					end
+				end
+			end
+		end
+	end)
+end
+
+local function startPingSpoofer()
+	stopPingSpoofer()
+	pingSpoofActive = true
+
+	local RobloxGui = CoreGui:FindFirstChild("RobloxGui") or CoreGui:WaitForChild("RobloxGui", 5)
+	local PerformanceStats = RobloxGui and RobloxGui:FindFirstChild("PerformanceStats")
+
+	local pingStatFrame = nil
+	local ValueLabel = nil
+	local PS_BarFrame = nil
+
+	if PerformanceStats then
+		for _, child in ipairs(PerformanceStats:GetChildren()) do
+			local TitleLabel = child:FindFirstChild("TitleLabel", true)
+			if TitleLabel and TitleLabel.Text:lower():find("ping") then
+				pingStatFrame = child
+				ValueLabel = child:FindFirstChild("ValueLabel", true)
+				PS_BarFrame = child:FindFirstChild("PS_BarFrame", true)
+				break
+			end
+		end
+	end
+
+	if PS_BarFrame then
+		PS_BarFrame.Visible = false
+	end
+
+	local graphFrame = Instance.new("Frame")
+	graphFrame.Name = "FinalStableGraph"
+	graphFrame.Parent = PS_BarFrame and PS_BarFrame.Parent or pingStatFrame or PerformanceStats or RobloxGui
+	graphFrame.Size = PS_BarFrame and PS_BarFrame.Size or UDim2.new(1, 0, 1, 0)
+	graphFrame.Position = PS_BarFrame and PS_BarFrame.Position or UDim2.new(0, 0, 0, 0)
+	graphFrame.BackgroundTransparency = 1
+	graphFrame.ClipsDescendants = true
+
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.Parent = graphFrame
+	listLayout.FillDirection = Enum.FillDirection.Horizontal
+	listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	listLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	listLayout.Padding = UDim.new(0, 0)
+
+	local barFrames = {}
+	local history = {}
+	for i = 1, 50 do
+		history[i] = pingSpoofTarget
+		local bar = Instance.new("Frame")
+		bar.Parent = graphFrame
+		bar.BorderSizePixel = 0
+		bar.LayoutOrder = i
+		bar.Size = UDim2.new(0.02, 0, math.clamp(pingSpoofTarget / 100, 0.05, 1), 0)
+		if pingSpoofTarget >= 60 then
+			bar.BackgroundColor3 = Color3.fromRGB(255, 40, 40)
+		elseif pingSpoofTarget >= 30 then
+			bar.BackgroundColor3 = Color3.fromRGB(255, 200, 0)
+		else
+			bar.BackgroundColor3 = Color3.fromRGB(85, 255, 0)
+		end
+		table.insert(barFrames, bar)
+	end
+
+	local currentVal = pingSpoofTarget
+	local targetGoal = pingSpoofTarget
+	local displayCurrent = pingSpoofTarget
+	local displayAverage = pingSpoofTarget
+	local rollingSum = pingSpoofTarget * 50
+	local tickCount = 0
+
+	pcall(function()
+		local Stats = game:GetService("Stats")
+		local DataPing = Stats.Network.ServerStatsItem:FindFirstChild("Data Ping")
+		if DataPing and hookfunction then
+			local oldGet
+			oldGet = hookfunction(DataPing.GetValue, newcclosure(function(self, ...)
+				if pingSpoofActive and self == DataPing then
+					return displayCurrent
+				end
+				return oldGet(self, ...)
+			end))
+			table.insert(pingSpoofConnections, function()
+				pcall(hookfunction, DataPing.GetValue, oldGet)
+			end)
+		end
+	end)
+
+	local simThread = task.spawn(function()
+		while pingSpoofActive do
+			if pingSpoofRealistic then
+				tickCount = tickCount + 1
+				if tickCount >= 3 then
+					tickCount = 0
+					local minP = math.max(1, pingSpoofTarget - pingSpoofJitter)
+					local maxP = pingSpoofTarget + pingSpoofJitter
+					local jitter = (math.random(-pingSpoofJitter * 10, pingSpoofJitter * 10) / 10)
+					if math.random(1, 20) == 1 then
+						jitter = jitter + math.random(2, 4)
+					end
+					targetGoal = math.clamp(pingSpoofTarget + jitter, minP, maxP + 4)
+				end
+				currentVal = currentVal + (targetGoal - currentVal) * 0.45 + (math.random(-2, 2) / 10)
+				currentVal = math.max(1, currentVal)
+			else
+				currentVal = pingSpoofTarget
+			end
+
+			local removedVal = table.remove(history, 1) or pingSpoofTarget
+			table.insert(history, currentVal)
+			rollingSum = rollingSum - removedVal + currentVal
+			displayAverage = rollingSum / #history
+			displayCurrent = currentVal
+
+			if not PS_BarFrame or not PS_BarFrame.Parent then
+				local pS = CoreGui:FindFirstChild("RobloxGui") and CoreGui.RobloxGui:FindFirstChild("PerformanceStats")
+				if pS then
+					for _, child in ipairs(pS:GetChildren()) do
+						local tl = child:FindFirstChild("TitleLabel", true)
+						if tl and tl.Text:lower():find("ping") then
+							PS_BarFrame = child:FindFirstChild("PS_BarFrame", true)
+							if PS_BarFrame then
+								PS_BarFrame.Visible = false
+								graphFrame.Parent = PS_BarFrame.Parent
+								graphFrame.Size = PS_BarFrame.Size
+								graphFrame.Position = PS_BarFrame.Position
+							end
+							break
+						end
+					end
+				end
+			end
+
+			local maxScale = math.max(100, pingSpoofTarget * 1.3)
+			for i, bar in ipairs(barFrames) do
+				local val = history[i] or currentVal
+				bar.Size = UDim2.new(0.02, 0, math.clamp(val / maxScale, 0.05, 1), 0)
+				if val >= 60 then
+					bar.BackgroundColor3 = Color3.fromRGB(255, 40, 40)
+				elseif val >= 30 then
+					bar.BackgroundColor3 = Color3.fromRGB(255, 200, 0)
+				else
+					bar.BackgroundColor3 = Color3.fromRGB(85, 255, 0)
+				end
+			end
+
+			task.wait(0.35)
+		end
+	end)
+	table.insert(pingSpoofConnections, simThread)
+
+	local function spoofText(txt, sCur, sAvg, cInt)
+		if txt:find("Current:") then
+			return "Current: " .. sCur
+		elseif txt:find("Average:") then
+			return "Average: " .. sAvg
+		else
+			local low = txt:lower()
+			if low:find("ping:") or low:find("data ping") or low:find("ping / rtt") or low:find("ping/rtt") then
+				if txt:find("%d+.*ms") then
+					return (txt:gsub("[%d%.]+%s*ms", sCur))
+				else
+					return (txt:gsub(":%s*[%d%.]+", ": " .. tostring(cInt)))
+				end
+			end
+		end
+		return nil
+	end
+
+	RunService:BindToRenderStep("PingSpoofLock", Enum.RenderPriority.Last.Value, function()
+		if not pingSpoofActive then return end
+		local curInt = math.floor(displayCurrent + 0.5)
+		local avgInt = math.floor(displayAverage + 0.5)
+		local strCur = tostring(curInt) .. " ms"
+		local strAvg = tostring(avgInt) .. " ms"
+
+		pcall(function()
+			for _, desc in ipairs(CoreGui:GetDescendants()) do
+				if desc:IsA("TextLabel") then
+					local txt = desc.Text
+					if txt and txt ~= "" then
+						local newTxt = spoofText(txt, strCur, strAvg, curInt)
+						if newTxt then
+							desc.Text = newTxt
+						elseif desc.Name == "ValueLabel" then
+							local p = desc.Parent
+							local tl = p and p:FindFirstChild("TitleLabel", true)
+							if tl and tl.Text:lower():find("ping") then
+								desc.Text = strCur
+							end
+						end
+					end
+				end
+			end
+		end)
+	end)
+	table.insert(pingSpoofConnections, "PingSpoofLock")
+end
+
+v34:CreateToggle({
+	Name = "Enable Ping Spoofer",
+	CurrentValue = false,
+	Callback = function(val)
+		if val then
+			startPingSpoofer()
+			v1:Notify({Title = "Ping Spoofer", Content = "Enabled (" .. tostring(pingSpoofTarget) .. "ms ±" .. tostring(pingSpoofJitter) .. ")", Duration = 1.5})
+		else
+			stopPingSpoofer()
+			v1:Notify({Title = "Ping Spoofer", Content = "Disabled", Duration = 1.5})
+		end
+	end,
+})
+
+v34:CreateToggle({
+	Name = "Realistic Fluctuation",
+	CurrentValue = true,
+	Callback = function(val)
+		pingSpoofRealistic = val
+	end,
+})
+
+v34:CreateSlider({
+	Name = "Target Ping (ms)",
+	Range = {5, 300},
+	Increment = 1,
+	CurrentValue = pingSpoofTarget,
+	Callback = function(val)
+		pingSpoofTarget = math.floor(val + 0.5)
+	end,
+})
+
+v34:CreateSlider({
+	Name = "Fluctuation Range (±ms)",
+	Range = {1, 20},
+	Increment = 1,
+	CurrentValue = pingSpoofJitter,
+	Callback = function(val)
+		pingSpoofJitter = math.floor(val + 0.5)
+	end,
+})
+
+v34:CreateInput({
+	Name = "Custom Ping",
+	PlaceholderText = "Enter ping (e.g. 25)",
+	Callback = function(text)
+		local num = tonumber(text)
+		if num and num > 0 and num <= 1000 then
+			pingSpoofTarget = math.floor(num)
+			v1:Notify({Title = "Ping Spoofer", Content = "Target set to " .. tostring(pingSpoofTarget) .. "ms", Duration = 1.5})
+		end
+	end,
+})
+
+v34:CreateSection("Auto Ball")
+local abOn, abConn, abRad = false, nil, 3
+local abToggleRef = nil
+
+local function toggleAutoBall(v)
+	abOn = v
+	if abConn then pcall(function() abConn:Disconnect() end) abConn = nil end
+	if not v then
+		local ch = LocalPlayer.Character
+		local h = ch and ch:FindFirstChildOfClass("Humanoid")
+		if h then pcall(function() h:MoveTo(ch:GetPivot().Position) end) end
+		v1:Notify({Title = "Auto Ball", Content = "Disabled", Duration = 1.5})
+		return
+	end
+	abConn = RunService.Heartbeat:Connect(function()
+		local ch = LocalPlayer.Character
+		if not ch then return end
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		local ball = func25()
+		if not (hrp and hum and ball) then return end
+		local dist = (hrp.Position - ball.Position).Magnitude
+		if dist > (abRad or 3) then
+			hum:MoveTo(ball.Position)
+		else
+			hum:MoveTo(hrp.Position)
+		end
+	end)
+	table.insert(tbl10, abConn)
+	v1:Notify({Title = "Auto Ball", Content = "Enabled", Duration = 1.5})
+end
+
+abToggleRef = v34:CreateToggle({
+	Name = "Auto Ball",
+	CurrentValue = false,
+	Callback = function(v)
+		toggleAutoBall(v)
+	end
+})
+
+v34:CreateKeybind({
+	Name = "Auto Ball Keybind",
+	CurrentKeybind = "None",
+	Callback = function()
+		abOn = not abOn
+		if abToggleRef and abToggleRef.Set then
+			pcall(function() abToggleRef:Set(abOn) end)
+		else
+			toggleAutoBall(abOn)
+		end
+	end
+})
+
+v34:CreateSlider({
+	Name = "Stop Distance",
+	Range = {1, 10},
+	Increment = 1,
+	CurrentValue = 3,
+	Callback = function(v) abRad = v end
+})
+
+
+v34:CreateSection("Aimbot")
+tbl26 = {enabled = false, mode = "Holding", key = Enum.KeyCode.Z, aiming = false, line = nil, mobileGui = nil}
+
+func(function()
+	if Drawing and Drawing.new then
+		tbl26.line = Drawing.new("Line")
+		tbl26.line.Visible = false
+		tbl26.line.Thickness = 2
+		tbl26.line.Transparency = 1
+	end
+end)
+
+local tbl27 = {Red = new(0.767262042, 13.819994, 164.451065), Blue = new(-0.352591068, 13.819994, -160.285141)}
+
+function func51()
+	local Team = LocalPlayer.Team
+	local goalPos = Team and tbl27[Team.Name]
+	if tbl26.line then
+		tbl26.line.Color = Team and Team.Name == "Red" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 220)
+	end
+	return goalPos
+end
+
+function func52()
+	tbl26.aiming = false
+	if tbl26.line then tbl26.line.Visible = false end
+	local Character = LocalPlayer.Character
+	local hum = Character and Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.AutoRotate = true end
+end
+
+function func53()
+	if not tbl26.enabled or not func51() then return end
+	tbl26.aiming = true
+	if tbl26.line then tbl26.line.Visible = true end
+	local Character = LocalPlayer.Character
+	local hum = Character and Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.AutoRotate = false end
+end
+
+local c_ab_ib = UserInputService.InputBegan:Connect(function(arg1, arg2)
+	if arg2 or not tbl26.enabled then return end
+	if (arg1.UserInputType ~= Enum.UserInputType.Keyboard or arg1.KeyCode ~= tbl26.key) and arg1.UserInputType ~= tbl26.key then return end
+	if tbl26.mode == "Holding" then
+		func53()
+	elseif tbl26.aiming then
+		func52()
+	else
+		func53()
+	end
+end)
+table.insert(tbl10, c_ab_ib)
+
+local c_ab_ie = UserInputService.InputEnded:Connect(function(arg1)
+	if tbl26.enabled and tbl26.mode == "Holding" then
+		if (arg1.UserInputType == Enum.UserInputType.Keyboard and arg1.KeyCode == tbl26.key) or arg1.UserInputType == tbl26.key then
+			func52()
+		end
+	end
+end)
+table.insert(tbl10, c_ab_ie)
+
+local c_ab_rs = RunService.RenderStepped:Connect(function()
+	if not (tbl26.enabled and tbl26.aiming) then return end
+	local goalPos = func51()
+	local Character = LocalPlayer.Character
+	local hrp = Character and Character:FindFirstChild("HumanoidRootPart")
+	if not (goalPos and hrp) then return end
+	hrp.CFrame = CFrame.lookAt(hrp.Position, new(goalPos.X, hrp.Position.Y, goalPos.Z))
+	if tbl26.line then
+		local cam = workspace.CurrentCamera
+		local p1, v1_on = cam:WorldToViewportPoint(hrp.Position)
+		local p2, v2_on = cam:WorldToViewportPoint(goalPos)
+		tbl26.line.Visible = v1_on and v2_on
+		if v1_on and v2_on then
+			tbl26.line.From = Vector2.new(p1.X, p1.Y)
+			tbl26.line.To = Vector2.new(p2.X, p2.Y)
+		end
+	end
+end)
+table.insert(tbl10, c_ab_rs)
+
+function func54(arg1)
+	if arg1 and not tbl26.mobileGui then
+		local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if not PlayerGui then return end
+		local sg = Instance.new("ScreenGui")
+		sg.Name = "ShadowMobileAimbot"
+		sg.ResetOnSpawn = false
+		sg.Parent = PlayerGui
+
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.fromScale(0.18, 0.1)
+		btn.Position = UDim2.fromScale(0.78, 0.75)
+		btn.Text = "AIM"
+		btn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		btn.TextScaled = true
+		btn.BorderSizePixel = 0
+		btn.Parent = sg
+
+		local dragging = false
+		local dragStart, startPos
+		btn.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				dragging = true
+				dragStart = input.Position
+				startPos = btn.Position
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then dragging = false end
+				end)
+			end
+		end)
+		btn.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+				local delta = input.Position - dragStart
+				btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end)
+		btn.MouseButton1Down:Connect(func53)
+		btn.MouseButton1Up:Connect(function() if tbl26.mode == "Holding" then func52() end end)
+		table.insert(tbl11, sg)
+		tbl26.mobileGui = sg
+	elseif not arg1 and tbl26.mobileGui then
+		if tbl26.mobileGui then func(function() tbl26.mobileGui:Destroy() end) end
+		tbl26.mobileGui = nil
+	end
+end
+
+v34:CreateToggle({
+	Name = "Enable / Disable Aimbot",
+	CurrentValue = false,
+	Callback = function(arg1)
+		tbl26.enabled = arg1
+		if not arg1 then
+			func52()
+			func54(false)
+		end
+	end
+})
+
+v34:CreateDropdown({
+	Name = "Aimbot Method",
+	Options = {"Holding", "Toggling", "Mobile GUI"},
+	CurrentOption = "Holding",
+	Callback = function(arg1)
+		local opt = type(arg1) == "table" and arg1[1] or arg1
+		if opt == "Mobile GUI" then
+			tbl26.mode = "Holding"
+			func54(true)
+		else
+			tbl26.mode = opt
+			func54(false)
+		end
+	end
+})
+
+v34:CreateDropdown({
+	Name = "Aimbot Keybind",
+	Options = {"Z", "X", "C", "V", "F", "G", "H", "B", "Right Click"},
+	CurrentOption = "Z",
+	Callback = function(arg1)
+		local opt = type(arg1) == "table" and arg1[1] or arg1
+		tbl26.key = opt == "Right Click" and Enum.UserInputType.MouseButton2 or Enum.KeyCode[opt]
+	end
+})
+
+
+v34:CreateSection("Avatar Stealer")
+
+local avUser2 = ""
+local avSavedItems = nil
+local avLastUid = nil
+local avAutoRespawn = true
+local avInputCtrl = nil
+
+local avAttMap = {
+	HatAttachment = CFrame.new(0, 0.6, 0),
+	HairAttachment = CFrame.new(0, 0.6, 0),
+	FaceFrontAttachment = CFrame.new(0, 0, -0.6),
+	FaceCenterAttachment = CFrame.new(0, 0, -0.5),
+	HeadFrontAttachment = CFrame.new(0, 0, -0.5),
+	HeadTopAttachment = CFrame.new(0, 0.5, 0),
+	HeadBackAttachment = CFrame.new(0, 0, 0.5),
+	LeftEarAttachment = CFrame.new(-0.5, 0, 0),
+	RightEarAttachment = CFrame.new(0.5, 0, 0),
+	HatFrontAttachment = CFrame.new(0, 0.6, -0.5),
+	NeckAttachment = CFrame.new(0, -0.5, 0),
+	BodyBackAttachment = CFrame.new(0, 0, 0.5),
+	WaistBackAttachment = CFrame.new(0, 0, 0.5),
+	WaistCenterAttachment = CFrame.new(0, 0, 0)
+}
+
+local function avEnsureAttachments(ch)
+	local head = ch:FindFirstChild("Head")
+	if head then
+		for nm, cf in pairs(avAttMap) do
+			if not head:FindFirstChild(nm) then
+				local a = Instance.new("Attachment")
+				a.Name = nm
+				a.CFrame = cf
+				a.Parent = head
+			end
+		end
+	end
+	local torso = ch:FindFirstChild("Torso") or ch:FindFirstChild("UpperTorso")
+	if torso then
+		for _, nm in ipairs({"BodyBackAttachment", "WaistBackAttachment", "WaistCenterAttachment"}) do
+			if not torso:FindFirstChild(nm) then
+				local a = Instance.new("Attachment")
+				a.Name = nm
+				a.CFrame = avAttMap[nm] or CFrame.new()
+				a.Parent = torso
+			end
+		end
+	end
+end
+
+local function avWeld(acc, ch)
+	local head = ch:FindFirstChild("Head")
+	local torso = ch:FindFirstChild("Torso") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("HumanoidRootPart")
+	if not head then return false end
+
+	local h = acc:FindFirstChild("Handle")
+	if not h then return false end
+
+	local att = h:FindFirstChildOfClass("Attachment")
+	local parentPart = head
+
+	if att then
+		local nm = att.Name
+		if nm:find("Back") or nm:find("Waist") or nm:find("Body") or nm:find("Torso") then
+			parentPart = torso or head
+		else
+			parentPart = head
+		end
+	end
+
+	local attName = att and att.Name or "HatAttachment"
+	local ha = parentPart:FindFirstChild(attName)
+	if not ha then
+		ha = Instance.new("Attachment")
+		ha.Name = attName
+		ha.CFrame = avAttMap[attName] or CFrame.new(0, 0.6, 0)
+		ha.Parent = parentPart
+	end
+
+	h.Anchored = false
+	h.CanCollide = false
+	h.Massless = true
+
+	local osz = h:FindFirstChild("OriginalSize")
+	local osv = osz and osz.Value or h.Size
+
+	acc.Parent = ch
+
+	for _, c in ipairs(h:GetChildren()) do
+		if c:IsA("Weld") or c:IsA("Motor6D") or c:IsA("WeldConstraint") then
+			c:Destroy()
+		end
+	end
+
+	local w = Instance.new("Motor6D")
+	w.Name = "AccessoryWeld"
+	w.Part0 = parentPart
+	w.Part1 = h
+	w.C0 = ha.CFrame
+	w.C1 = att and att.CFrame or CFrame.new()
+	w.Parent = h
+
+	pcall(function()
+		h.CFrame = parentPart.CFrame * w.C0 * w.C1:Inverse()
+	end)
+
+	if osv then
+		task.defer(function()
+			if h and h.Parent then pcall(function() h.Size = osv * 0.85 end) end
+		end)
+	end
+	return true
+end
+
+local function avApplyItem(item, ch, hum)
+	if item:IsA("Accessory") or item:IsA("Hat") then
+		local c = item:Clone()
+		local osz = c:FindFirstChild("OriginalSize")
+		local osv = osz and osz.Value
+		if osz then pcall(function() osz:Destroy() end) end
+
+		local ok = pcall(function() hum:AddAccessory(c) end)
+		if ok then
+			task.defer(function()
+				if c and c.Parent then
+					local h = c:FindFirstChild("Handle")
+					if h and not h:FindFirstChildOfClass("Weld") and not h:FindFirstChildOfClass("Motor6D") then
+						if osv then pcall(function() h.Size = osv * 0.85 end) end
+						avWeld(c, ch)
+					end
+				end
+			end)
+			return 1
+		end
+		if avWeld(c, ch) then return 1 end
+	elseif item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic") then
+		local old = ch:FindFirstChildOfClass(item.ClassName)
+		if old then old:Destroy() end
+		item:Clone().Parent = ch
+		return 1
+	elseif item:IsA("BodyColors") then
+		local old = ch:FindFirstChildOfClass("BodyColors")
+		if old then old:Destroy() end
+		item:Clone().Parent = ch
+		return 1
+	elseif item:IsA("CharacterMesh") then
+		item:Clone().Parent = ch
+		return 1
+	elseif item:IsA("Decal") and item.Name == "face" then
+		local head = ch:FindFirstChild("Head")
+		if head then
+			local old = head:FindFirstChild("face")
+			if old then old:Destroy() end
+			local c = item:Clone()
+			c.Parent = head
+		end
+		return 1
+	end
+	return 0
+end
+
+local function avClearCharacter(ch)
+	for _, v in ipairs(ch:GetChildren()) do
+		if v:IsA("Accessory") or v:IsA("Hat") or v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("CharacterMesh") or v:IsA("BodyColors") then
+			pcall(function() v:Destroy() end)
+		end
+	end
+	local head = ch:FindFirstChild("Head")
+	if head then
+		local face = head:FindFirstChild("face")
+		if face then pcall(function() face:Destroy() end) end
+	end
+end
+
+local function avSaveCurrent(ch)
+	pcall(function()
+		ch = ch or LocalPlayer.Character
+		if not ch then return end
+		local snap = {items = {}}
+		for _, v in ipairs(ch:GetChildren()) do
+			if v:IsA("Accessory") or v:IsA("Hat") or v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("CharacterMesh") or v:IsA("BodyColors") then
+				pcall(function() table.insert(snap.items, v:Clone()) end)
+			end
+		end
+		local head = ch:FindFirstChild("Head")
+		if head and head.FindFirstChild then
+			local face = head:FindFirstChild("face")
+			if face then
+				pcall(function() table.insert(snap.items, face:Clone()) end)
+			end
+		end
+		if #snap.items > 0 then
+			avSavedItems = snap
+		end
+	end)
+end
+task.spawn(function() task.wait(2.5); if not avSavedItems then avSaveCurrent() end end)
+
+local function avApplyAppearance(uid, ch, hum)
+	local ok, model = pcall(function() return Players:GetCharacterAppearanceAsync(uid) end)
+	if not ok or not model then return false end
+
+	avEnsureAttachments(ch)
+	avClearCharacter(ch)
+	task.wait(0.08)
+
+	local seen = {}
+	for _, item in ipairs(model:GetDescendants()) do
+		if not item:IsA("Attachment") and not item:IsA("Motor6D") and item.Name ~= "Handle" and item.Name ~= "OriginalSize" then
+			if item:IsA("Accessory") or item:IsA("Hat") then
+				local h = item:FindFirstChild("Handle")
+				if not (h and seen[h]) then
+					if h then seen[h] = true end
+					avApplyItem(item, ch, hum)
+				end
+			elseif item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic") or item:IsA("BodyColors") or item:IsA("CharacterMesh") or (item:IsA("Decal") and item.Name == "face") then
+				avApplyItem(item, ch, hum)
+			end
+		end
+	end
+	pcall(function() model:Destroy() end)
+	return true
+end
+
+local function avStealCore(nameOrId)
+	local raw = tostring(nameOrId or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if raw == "" then
+		v1:Notify({Title = "Avatar Stealer", Content = "Please enter a username or ID!", Duration = 2})
+		return
+	end
+
+	local uid = tonumber(raw)
+	if not uid then
+		v1:Notify({Title = "Avatar Stealer", Content = "Resolving " .. raw .. "...", Duration = 2})
+		local ok, resolvedId = pcall(function()
+			return Players:GetUserIdFromNameAsync(raw)
+		end)
+		if ok and resolvedId then
+			uid = resolvedId
+		end
+	end
+
+	if not uid then
+		v1:Notify({Title = "Avatar Stealer", Content = "User not found!", Duration = 3})
+		return
+	end
+
+	local ch = LocalPlayer.Character
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not (ch and hum) then
+		v1:Notify({Title = "Avatar Stealer", Content = "Character not ready!", Duration = 2})
+		return
+	end
+
+	if not avSavedItems then avSaveCurrent(ch) end
+	avLastUid = uid
+
+	v1:Notify({Title = "Avatar Stealer", Content = "Loading avatar...", Duration = 2})
+	local ok = avApplyAppearance(uid, ch, hum)
+	if ok then
+		v1:Notify({Title = "Avatar Stealer", Content = "Avatar & accessories applied!", Duration = 3})
+	else
+		v1:Notify({Title = "Avatar Stealer", Content = "Failed to load appearance.", Duration = 3})
+	end
+end
+
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	if not avAutoRespawn or not avLastUid then return end
+	task.spawn(function()
+		pcall(function()
+			local hum = newChar:WaitForChild("Humanoid", 10)
+			newChar:WaitForChild("Head", 10)
+			task.wait(1.2)
+			if avLastUid and avAutoRespawn and hum then
+				avApplyAppearance(avLastUid, newChar, hum)
+			end
+		end)
+	end)
+end)
+
+avInputCtrl = v34:CreateInput({
+	Name = "Username or ID",
+	PlaceholderText = "e.g. Roblox or 123456",
+	Callback = function(v) avUser2 = v end
+})
+
+v34:CreateToggle({
+	Name = "Keep Skin on Respawn",
+	CurrentValue = true,
+	Callback = function(v) avAutoRespawn = v end
+})
+
+v34:CreateButton({
+	Name = "Apply Avatar",
+	Desc = "Steal & apply the avatar",
+	Callback = function()
+		local text = avUser2
+		if avInputCtrl and avInputCtrl.Get then
+			local t = avInputCtrl:Get()
+			if t and t ~= "" then text = t end
+		end
+		task.spawn(avStealCore, text)
+	end
+})
+
+v34:CreateButton({
+	Name = "Restore Avatar",
+	Desc = "Restore your original avatar",
+	Callback = function()
+		avLastUid = nil
+		local ch = LocalPlayer.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		if ch and hum and avSavedItems then
+			avEnsureAttachments(ch)
+			avClearCharacter(ch)
+			task.wait(0.08)
+			for _, item in ipairs(avSavedItems.items) do
+				avApplyItem(item, ch, hum)
+			end
+			v1:Notify({Title = "Avatar Stealer", Content = "Original avatar restored!", Duration = 2})
+		else
+			v1:Notify({Title = "Avatar Stealer", Content = "No saved avatar found.", Duration = 2})
+		end
+	end
+})
+
+end
+
+do
+
+
+v_agTab = Window:CreateTab({Name = "Auto Goal", Desc = "Auto goal farm", Icon = "goal"})
+v_agTab:CreateSection("Auto Goal")
+v_agTab:CreateParagraph({
+	Title = "Auto Goal Farm",
+	Content = "Teleport to ball, touch correctly, shoot to goal, fast cooldown, repeat.",
+})
+
+local ag = {on = false, conn = nil}
+
+local function ag_stop()
+	if ag.conn then
+		pcall(function() ag.conn:Disconnect() end)
+		ag.conn = nil
+	end
+end
+
+local function ag_doGoal()
+	local ch = LocalPlayer.Character
+	if not ch then return end
+	local hrp = ch:FindFirstChild("HumanoidRootPart")
+	local hum = ch:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum) then return end
+
+	local ball = func25()
+	local goalPos = func51()
+	if not (ball and goalPos) then return end
+
+	local ballPos = ball.Position
+
+	func(function()
+		hrp.CFrame = CFrame.lookAt(ballPos, Vector3.new(goalPos.X, ballPos.Y, goalPos.Z))
+	end)
+
+	local dir2D = Vector3.new(goalPos.X - ballPos.X, 0, goalPos.Z - ballPos.Z).Unit
+	local groundShot = Vector3.new(dir2D.X, -1.5, dir2D.Z).Unit
+	func(function()
+		ball.AssemblyLinearVelocity = groundShot * 120
+	end)
+
+	func27(func26(ch, hum), ball)
+
+	func(function()
+		local kickEvent = workspace.FE and workspace.FE.System and workspace.FE.System:FindFirstChild("Kick")
+		if kickEvent then
+			local b2 = func25()
+			if b2 then
+				kickEvent:FireServer(
+					LocalPlayer.UserId,
+					workspace.TPSSystem and workspace.TPSSystem.TPS or b2,
+					70,
+					Vector3.new(400000, 800, 400000),
+					false,
+					true,
+					0,
+					"Rock'n'roll Star",
+					"NeverFearTruth",
+					"power=95/100"
+				)
+			end
+		end
+	end)
+end
+
+local function ag_start()
+	ag_stop()
+	if not ag.on then return end
+	ag.conn = RunService.Heartbeat:Connect(function()
+		ag_doGoal()
+	end)
+	if ag.conn then table.insert(tbl10, ag.conn) end
+end
+
+v_agTab:CreateToggle({
+	Name = "Enable Auto Goal",
+	CurrentValue = false,
+	Callback = function(val)
+		ag.on = val
+		if val then
+			tbl26.enabled = true
+			tbl26.aiming = true
+			func53()
+			ag_start()
+			v1:Notify({Title = "Auto Goal", Content = "Running + Aimbot ON", Duration = 2})
+		else
+			ag_stop()
+			tbl26.aiming = false
+			tbl26.enabled = false
+			func52()
+			v1:Notify({Title = "Auto Goal", Content = "Stopped", Duration = 2})
+		end
+	end
+})
+
+
+end
+
+do
+
+
+v38 = Window:CreateTab({Name = "Miscellaneous", Desc = "Misc tools", Icon = "panel-left"})
+
+
+v38:CreateSection("Teleport")
+v38:CreateParagraph({
+	Title = "Teleportation",
+	Content = "Quickly teleport to Ball, Goals, Random Player, or select any player in the server. Trigger via Button, Keybind, or continuous Loop Toggle.",
+})
+
+local tpLoops = {
+	red = nil,
+	blue = nil,
+	player = nil
+}
+
+local function safeTeleport(targetPos, label, silent)
+	local ch = LocalPlayer.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not (ch and hrp) then return false end
+	pcall(function()
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+		local rot = hrp.CFrame - hrp.CFrame.Position
+		hrp.CFrame = CFrame.new(targetPos) * rot
+		hrp.AssemblyLinearVelocity = Vector3.zero
+	end)
+	if not silent then
+		v1:Notify({Title = "Teleport", Content = "Teleported to " .. tostring(label or "Target"), Duration = 1.5})
+	end
+	return true
+end
+
+
+local function tpBallAction(silent)
+	local ball = func25()
+	if ball then
+		safeTeleport(ball.Position + Vector3.new(0, 2.5, 0), "Ball", silent)
+	elseif not silent then
+		v1:Notify({Title = "Teleport", Content = "Ball not found in workspace!", Duration = 1.5})
+	end
+end
+
+local function tpRedAction(silent)
+	local pos = Vector3.new(-0.352591068, 13.819994, -160.285141)
+	pcall(function()
+		local Goals = workspace:FindFirstChild("Goals")
+		local gkB = Goals and Goals:FindFirstChild("GK_B")
+		if gkB and gkB:IsA("BasePart") then pos = gkB.Position end
+	end)
+	safeTeleport(pos + Vector3.new(0, 2.5, 0), "Red Goal", silent)
+end
+
+local function tpBlueAction(silent)
+	local pos = Vector3.new(0.767262042, 13.819994, 164.451065)
+	pcall(function()
+		local Goals = workspace:FindFirstChild("Goals")
+		local gkA = Goals and Goals:FindFirstChild("GK_A")
+		if gkA and gkA:IsA("BasePart") then pos = gkA.Position end
+	end)
+	safeTeleport(pos + Vector3.new(0, 2.5, 0), "Blue Goal", silent)
+end
+
+local function tpRandomAction(silent)
+	local others = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= LocalPlayer and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") then
+			table.insert(others, pl)
+		end
+	end
+	if #others > 0 then
+		local target = others[math.random(1, #others)]
+		local hrp = target.Character:FindFirstChild("HumanoidRootPart")
+		safeTeleport(hrp.Position + Vector3.new(0, 2, 0), target.DisplayName or target.Name, silent)
+	elseif not silent then
+		v1:Notify({Title = "Teleport", Content = "No other players found in server!", Duration = 1.5})
+	end
+end
+
+local selectedTpPlayer = "None"
+local tpPlayerDropdownRef = nil
+
+local function tpChosenAction(silent)
+	if not selectedTpPlayer or selectedTpPlayer == "None" then
+		if not silent then
+			v1:Notify({Title = "Teleport", Content = "Please choose a player from the dropdown first!", Duration = 1.5})
+		end
+		return
+	end
+	local target = Players:FindFirstChild(selectedTpPlayer)
+	local hrp = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		safeTeleport(hrp.Position + Vector3.new(0, 2, 0), target.DisplayName or target.Name, silent)
+	elseif not silent then
+		v1:Notify({Title = "Teleport", Content = "Player character not found!", Duration = 1.5})
+	end
+end
+
+
+v38:CreateButton({
+	Name = "TP to Ball",
+	Desc = "Teleport once directly to the ball",
+	Callback = function() tpBallAction(false) end
+})
+v38:CreateKeybind({
+	Name = "TP to Ball Keybind",
+	CurrentKeybind = "B",
+	Callback = function() tpBallAction(false) end
+})
+
+
+v38:CreateButton({
+	Name = "TP to Red Goal",
+	Desc = "Teleport once to the Red team goal",
+	Callback = function() tpRedAction(false) end
+})
+v38:CreateKeybind({
+	Name = "TP to Red Goal Keybind",
+	CurrentKeybind = "None",
+	Callback = function() tpRedAction(false) end
+})
+v38:CreateToggle({
+	Name = "Loop TP to Red Goal",
+	CurrentValue = false,
+	Callback = function(val)
+		if tpLoops.red then
+			pcall(function() tpLoops.red:Disconnect() end)
+			tpLoops.red = nil
+		end
+		if val then
+			tpLoops.red = RunService.Heartbeat:Connect(function()
+				tpRedAction(true)
+			end)
+			table.insert(tbl10, tpLoops.red)
+			v1:Notify({Title = "Loop TP", Content = "Loop TP to Red Goal: ON", Duration = 1.5})
+		else
+			v1:Notify({Title = "Loop TP", Content = "Loop TP to Red Goal: OFF", Duration = 1.5})
+		end
+	end
+})
+
+
+v38:CreateButton({
+	Name = "TP to Blue Goal",
+	Desc = "Teleport once to the Blue team goal",
+	Callback = function() tpBlueAction(false) end
+})
+v38:CreateKeybind({
+	Name = "TP to Blue Goal Keybind",
+	CurrentKeybind = "None",
+	Callback = function() tpBlueAction(false) end
+})
+v38:CreateToggle({
+	Name = "Loop TP to Blue Goal",
+	CurrentValue = false,
+	Callback = function(val)
+		if tpLoops.blue then
+			pcall(function() tpLoops.blue:Disconnect() end)
+			tpLoops.blue = nil
+		end
+		if val then
+			tpLoops.blue = RunService.Heartbeat:Connect(function()
+				tpBlueAction(true)
+			end)
+			table.insert(tbl10, tpLoops.blue)
+			v1:Notify({Title = "Loop TP", Content = "Loop TP to Blue Goal: ON", Duration = 1.5})
+		else
+			v1:Notify({Title = "Loop TP", Content = "Loop TP to Blue Goal: OFF", Duration = 1.5})
+		end
+	end
+})
+
+
+v38:CreateButton({
+	Name = "TP to Random Player",
+	Desc = "Teleport once to a random player in the server",
+	Callback = function() tpRandomAction(false) end
+})
+v38:CreateKeybind({
+	Name = "TP to Random Player Keybind",
+	CurrentKeybind = "None",
+	Callback = function() tpRandomAction(false) end
+})
+
+
+local function getTpPlayerList()
+	local list = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= LocalPlayer then
+			table.insert(list, pl.Name)
+		end
+	end
+	if #list == 0 then table.insert(list, "None") end
+	return list
+end
+
+tpPlayerDropdownRef = v38:CreateDropdown({
+	Name = "Choose Player",
+	Options = getTpPlayerList(),
+	CurrentOption = (getTpPlayerList()[1] or "None"),
+	Callback = function(selected)
+		local name = type(selected) == "table" and selected[1] or selected
+		selectedTpPlayer = name or "None"
+	end
+})
+
+v38:CreateButton({
+	Name = "TP to Chosen Player",
+	Desc = "Teleport once to the player selected above",
+	Callback = function() tpChosenAction(false) end
+})
+
+v38:CreateKeybind({
+	Name = "TP to Player Keybind",
+	CurrentKeybind = "None",
+	Callback = function() tpChosenAction(false) end
+})
+
+v38:CreateToggle({
+	Name = "Loop TP to Chosen Player",
+	CurrentValue = false,
+	Callback = function(val)
+		if tpLoops.player then
+			pcall(function() tpLoops.player:Disconnect() end)
+			tpLoops.player = nil
+		end
+		if val then
+			tpLoops.player = RunService.Heartbeat:Connect(function()
+				tpChosenAction(true)
+			end)
+			table.insert(tbl10, tpLoops.player)
+			v1:Notify({Title = "Loop TP", Content = "Loop TP to Player: ON", Duration = 1.5})
+		else
+			v1:Notify({Title = "Loop TP", Content = "Loop TP to Player: OFF", Duration = 1.5})
+		end
+	end
+})
+
+v38:CreateButton({
+	Name = "Refresh Player List",
+	Desc = "Update the player dropdown with current server players",
+	Callback = function()
+		if tpPlayerDropdownRef and tpPlayerDropdownRef.Refresh then
+			local newList = getTpPlayerList()
+			tpPlayerDropdownRef:Refresh(newList, newList[1] or "None")
+			selectedTpPlayer = newList[1] or "None"
+			v1:Notify({Title = "Teleport", Content = "Player list refreshed (" .. #newList .. " players)", Duration = 2})
+		end
+	end
+})
+
+
+v38:CreateSection("Game Functions")
+
+v38:CreateButton({
+	Name = "FPS Booster",
+	Callback = function()
+		func(function()
+			local res = game:HttpGet("https://raw.githubusercontent.com/DamThien332/Atlas.dev/refs/heads/main/Src/FPSBooster.lua")
+			loadstring(res)()
+		end)
+	end
+})
+
+v38:CreateButton({
+	Name = "Unlock UCL Card",
+	Callback = function()
+		func(function()
+			local event = workspace.FE and workspace.FE.NameLevel and workspace.FE.NameLevel:FindFirstChild("CardSelection")
+			if event then
+				event:FireServer(517)
+				v1:Notify({Title = "UCL Card", Content = "Unlocked ✓", Duration = 2})
+			else
+				v1:Notify({Title = "UCL Card", Content = "Event not found!", Duration = 3})
+			end
+		end)
+	end
+})
+
+v38:CreateButton({
+	Name = "Remove Map",
+	Callback = function()
+		for _, child in ipairs(workspace:GetChildren()) do
+			if child.Name == "Map" then child:Destroy() end
+		end
+	end
+})
+
+
+end
+
+do
+
+
+v38:CreateSection("Stream Proof (Stealth Mode)")
+v38:CreateParagraph({
+	Title = "Stream Proof",
+	Content = "Completely hides the UI and the toggle button circle for Discord stream / screen recording. All features stay active in the background. Tap the top-right corner of the screen or press the keybind to restore.",
+})
+
+streamProofActive = false
+streamProofKey = Enum.KeyCode.RightControl
+secretSensorGui = nil
+streamProofToggleRef = nil
+
+local function getSecretParent()
+	local p = nil
+	pcall(function()
+		if gethui then p = gethui()
+		elseif game:GetService("CoreGui") then p = game:GetService("CoreGui") end
+	end)
+	if not p then
+		p = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 5)
+	end
+	return p
+end
+
+local function cleanupSecretSensor()
+	if secretSensorGui then
+		pcall(function() secretSensorGui:Destroy() end)
+		secretSensorGui = nil
+	end
+end
+
+local function setStreamProof(enable)
+	streamProofActive = enable
+
+	pcall(function()
+		pcall(function() VindUI:SetBlurEnabled(not enable) end)
+		if Window then
+			if Window.Gui then
+				Window.Gui.Enabled = not enable
+			end
+			if Window.OpenButton then
+				Window.OpenButton.Visible = not enable
+			end
+		end
+	end)
+
+	if enable then
+		cleanupSecretSensor()
+		pcall(function()
+			local parent = getSecretParent()
+			if not parent then return end
+
+			local sg = Instance.new("ScreenGui")
+			sg.Name = "Shadow_SecretSensor"
+			sg.ResetOnSpawn = false
+			sg.DisplayOrder = 999999
+			sg.IgnoreGuiInset = true
+
+			local btn = Instance.new("TextButton")
+			btn.Name = "RevealArea"
+			btn.Size = UDim2.new(0, 80, 0, 80)
+			btn.Position = UDim2.new(1, -85, 0, 5)
+			btn.BackgroundTransparency = 1
+			btn.Text = ""
+			btn.BorderSizePixel = 0
+			btn.AutoButtonColor = false
+			btn.Parent = sg
+
+			btn.Activated:Connect(function()
+				setStreamProof(false)
+				if streamProofToggleRef and streamProofToggleRef.Set then
+					streamProofToggleRef:Set(false)
+				end
+			end)
+
+			sg.Parent = parent
+			secretSensorGui = sg
+		end)
+		v1:Notify({Title = "Stream Proof", Content = "Stealth active! Tap top-right corner to restore.", Duration = 3})
+	else
+		cleanupSecretSensor()
+		v1:Notify({Title = "Stream Proof", Content = "UI and toggle button restored.", Duration = 2})
+	end
+end
+
+streamProofToggleRef = v38:CreateToggle({
+	Name = "Enable Stream Proof",
+	CurrentValue = false,
+	Callback = function(val)
+		if val ~= streamProofActive then
+			setStreamProof(val == true)
+		end
+	end,
+})
+
+v38:CreateKeybind({
+	Name = "Stream Proof Keybind",
+	CurrentKeybind = "RightControl",
+	onBinded = function(key)
+		if typeof(key) == "EnumItem" then
+			streamProofKey = key
+		elseif typeof(key) == "string" and Enum.KeyCode[key] then
+			streamProofKey = Enum.KeyCode[key]
+		end
+	end,
+})
+
+v38:CreateButton({
+	Name = "Quick Hide (Panic)",
+	Desc = "Instantly hides all UI & buttons",
+	Callback = function()
+		setStreamProof(true)
+		if streamProofToggleRef and streamProofToggleRef.Set then
+			streamProofToggleRef:Set(true)
+		end
+	end,
+})
+
+v38:CreateButton({
+	Name = "Restore UI",
+	Desc = "Forces UI to become visible again",
+	Callback = function()
+		setStreamProof(false)
+		if streamProofToggleRef and streamProofToggleRef.Set then
+			streamProofToggleRef:Set(false)
+		end
+	end,
+})
+
+pcall(function()
+	UserInputService.InputBegan:Connect(function(input, gpe)
+		if gpe then return end
+		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == streamProofKey then
+			local newState = not streamProofActive
+			setStreamProof(newState)
+			if streamProofToggleRef and streamProofToggleRef.Set then
+				streamProofToggleRef:Set(newState)
+			end
+		end
+	end)
+end)
+
+v32 = Window:CreateTab({Name = "Settings", Desc = "Configuration & Profiles", Icon = "settings"})
+v32:CreateSection("Configuration Manager")
+v32:CreateParagraph({
+	Title = "Profiles",
+	Content = "Save, load, and manage custom profiles or set an automatic startup preset.\nAll files are safely stored in TPS_Configs/ folder.",
+})
+
+tbl8 = {}
+if pcall(function() return json.encode end) then
+	tbl8.encode = function(arg1) return json.encode(arg1) end
+	tbl8.decode = function(arg1) return json.decode(arg1) end
+else
+	tbl8.encode = function(arg1) return HttpService:JSONEncode(arg1) end
+	tbl8.decode = function(arg1) return HttpService:JSONDecode(arg1) end
+end
+
+tbl9 = {
+	m1_on = function(arg1) if v9 and v9.Set then v9:Set(arg1) end end,
+	m1_dist = function(arg1)
+		if v10 and v10.Set then v10:Set(tostring(arg1)) end
+		tbl1.m1_dist = tonumber(arg1) or tbl1.m1_dist
+		func4()
+	end,
+	m2_on = function(arg1) if v12 and v12.Set then v12:Set(arg1) end end,
+	m2_x = function(arg1) if v13 and v13.Set then v13:Set(arg1) end end,
+	m2_y = function(arg1) if v14 and v14.Set then v14:Set(arg1) end end,
+	m2_z = function(arg1) if v15 and v15.Set then v15:Set(arg1) end end,
+	m2_sync = function(arg1) if v16 and v16.Set then v16:Set(tostring(arg1)) end end,
+	m2_hide = function(arg1) if v17 and v17.Set then v17:Set(arg1) end end,
+	m2_shape = function(arg1) func11(arg1) if v11 and v11.Set then v11:Set(arg1) end end,
+	xeno_on = function(arg1) if v19 and v19.Set then v19:Set(arg1) end end,
+	xeno_dist = function(arg1) if v20 and v20.Set then v20:Set(arg1) end end,
+	flags_tt = function(arg1) if v25 and v25.Set then v25:Set(tostring(arg1)) end tbl5.tt = arg1 end,
+	flags_interp = function(arg1) if v26 and v26.Set then v26:Set(tostring(arg1)) end tbl5.interp = arg1 end,
+	flags_s2 = function(arg1) if v27 and v27.Set then v27:Set(tostring(arg1)) end tbl5.s2 = arg1 end,
+}
+
+local function func23(arg1)
+	if type(arg1) ~= "table" then return end
+	for k in pairs(tbl9) do
+		if arg1[k] ~= nil then
+			func(function() tbl9[k](arg1[k]) end)
+		end
+	end
+end
+
+local function func22(cfgName, showNotify)
+	cfgName = tostring(cfgName or "default"):gsub("[^%w_%-]", "")
+	if cfgName == "" then cfgName = "default" end
+	pcall(function()
+		if type(isfolder) == "function" and not isfolder("TPS_Configs") then
+			if type(makefolder) == "function" then makefolder("TPS_Configs") end
+		end
+	end)
+	local saveTbl = {
+		m1_on = tbl1.m1_on,
+		m1_dist = tbl1.m1_dist,
+		m2_on = tbl2.on,
+		m2_x = tbl2.size.X,
+		m2_y = tbl2.size.Y,
+		m2_z = tbl2.size.Z,
+		m2_shape = tbl2.shape,
+		m2_hide = tbl2.hide,
+		xeno_on = tbl4.on,
+		xeno_dist = tbl4.dist,
+		flags_tt = tbl5.tt,
+		flags_interp = tbl5.interp,
+		flags_s2 = tbl5.s2,
+	}
+	local ok_enc, encoded = pcall(function() return tbl8.encode(saveTbl) end)
+	if not ok_enc then
+		if showNotify then v1:Notify({Title = "Config Error", Content = tostring(encoded), Type = "Error", Duration = 2}) end
+		return false
+	end
+	local ok_wr = pcall(function() writefile("TPS_Configs/" .. cfgName .. ".json", encoded) end)
+	if showNotify then
+		v1:Notify({
+			Title = ok_wr and "Config Saved" or "Save Failed",
+			Content = ok_wr and ("Saved " .. cfgName .. ".json") or "Could not write file to TPS_Configs",
+			Type = ok_wr and "Success" or "Error",
+			Duration = 2,
+		})
+	end
+	return ok_wr
+end
+
+local function func24(cfgName, showNotify, keepReachOff)
+	cfgName = tostring(cfgName or "default"):gsub("[^%w_%-]", "")
+	if cfgName == "" then cfgName = "default" end
+	local filePath = "TPS_Configs/" .. cfgName .. ".json"
+	local content = nil
+	local readOk = pcall(function()
+		if type(isfile) == "function" and isfile(filePath) then
+			content = readfile(filePath)
+		elseif type(readfile) == "function" then
+			content = readfile(filePath)
+		end
+	end)
+	if not readOk or not content or content == "" then
+		if cfgName == "default" then
+			pcall(function()
+				if type(isfile) == "function" and isfile("TPS_Configs/Config.json") then
+					content = readfile("TPS_Configs/Config.json")
+				end
+			end)
+		end
+	end
+	if not content or content == "" then
+		if showNotify then v1:Notify({Title = "Not Found", Content = cfgName .. ".json does not exist", Type = "Warning", Duration = 2}) end
+		return false
+	end
+	local ok_dec, decoded = pcall(function() return tbl8.decode(content) end)
+	if not ok_dec or type(decoded) ~= "table" then
+		if showNotify then v1:Notify({Title = "Corrupted", Content = "Invalid JSON structure", Type = "Error", Duration = 2}) end
+		return false
+	end
+	if keepReachOff then
+		decoded.m1_on = false
+		decoded.m2_on = false
+		decoded.xeno_on = false
+	end
+	func23(decoded)
+	if showNotify then v1:Notify({Title = "Config Loaded", Content = "Successfully loaded " .. cfgName, Type = "Success", Duration = 2}) end
+	return true
+end
+
+local currentConfigName = "default"
+local savedConfigsDropdown = nil
+
+local function getSavedConfigsList()
+	local list = {"default"}
+	pcall(function()
+		if type(isfolder) == "function" and not isfolder("TPS_Configs") then
+			if type(makefolder) == "function" then makefolder("TPS_Configs") end
+		end
+		if type(listfiles) == "function" then
+			for _, filePath in ipairs(listfiles("TPS_Configs")) do
+				local name = filePath:match("([^\\/]+)%.json$")
+				if name and name ~= "" and not table.find(list, name) then
+					table.insert(list, name)
+				end
+			end
+		end
+	end)
+	return list
+end
+
+local configNameBox = v32:CreateInput({
+	Name = "Config Name",
+	PlaceholderText = "Enter custom config name...",
+	Default = "default",
+	Callback = function(val)
+		if val and val ~= "" then
+			local clean = tostring(val):gsub("[^%w_%-]", "")
+			if clean ~= "" then currentConfigName = clean end
+		end
+	end,
+})
+
+savedConfigsDropdown = v32:CreateDropdown({
+	Name = "Saved Configs",
+	Options = getSavedConfigsList(),
+	CurrentOption = "default",
+	Callback = function(selected)
+		local name = type(selected) == "table" and selected[1] or selected
+		if name and name ~= "" then
+			currentConfigName = tostring(name):gsub("[^%w_%-]", "")
+			if configNameBox and configNameBox.Set then configNameBox:Set(currentConfigName) end
+		end
+	end,
+})
+
+local function refreshConfigDropdown(selectName)
+	if savedConfigsDropdown and savedConfigsDropdown.Refresh then
+		savedConfigsDropdown:Refresh(getSavedConfigsList(), selectName or currentConfigName)
+	end
+end
+
+v32:CreateButton({
+	Name = "Save Config",
+	Callback = function()
+		func22(currentConfigName, true)
+		refreshConfigDropdown(currentConfigName)
+	end,
+})
+
+v32:CreateButton({
+	Name = "Load Config",
+	Callback = function()
+		func24(currentConfigName, true)
+	end,
+})
+
+local autoLoadToggle = v32:CreateToggle({
+	Name = "Set Auto Load",
+	CurrentValue = (function()
+		local active = false
+		pcall(function()
+			if type(isfile) == "function" and isfile("TPS_Configs/autoload.txt") then
+				local content = readfile("TPS_Configs/autoload.txt")
+				if content and content:gsub("%s+", "") == currentConfigName then active = true end
+			end
+		end)
+		return active
+	end)(),
+	Callback = function(enabled)
+		pcall(function()
+			if enabled then
+				if type(isfolder) == "function" and not isfolder("TPS_Configs") then
+					if type(makefolder) == "function" then makefolder("TPS_Configs") end
+				end
+				writefile("TPS_Configs/autoload.txt", currentConfigName)
+				v1:Notify({Title = "Auto Load Enabled", Content = "Preset '" .. currentConfigName .. "' set to auto-load", Type = "Success", Duration = 2})
+			else
+				if type(isfile) == "function" and isfile("TPS_Configs/autoload.txt") then
+					if type(delfile) == "function" then delfile("TPS_Configs/autoload.txt") else writefile("TPS_Configs/autoload.txt", "") end
+				end
+				v1:Notify({Title = "Auto Load Disabled", Content = "Startup auto-load disabled", Type = "Info", Duration = 2})
+			end
+		end)
+	end,
+})
+
+v32:CreateButton({
+	Name = "Reset Auto Load",
+	Callback = function()
+		pcall(function()
+			if type(isfile) == "function" and isfile("TPS_Configs/autoload.txt") then
+				if type(delfile) == "function" then delfile("TPS_Configs/autoload.txt") else writefile("TPS_Configs/autoload.txt", "") end
+			end
+		end)
+		if autoLoadToggle and autoLoadToggle.Set then autoLoadToggle:Set(false) end
+		v1:Notify({Title = "Auto Load Reset", Content = "Startup auto-load cleared", Type = "Success", Duration = 2})
+	end,
+})
+
+v32:CreateButton({
+	Name = "Clear Config",
+	Callback = function()
+		if currentConfigName == "default" then
+			v1:Notify({Title = "Cannot Clear Default", Content = "Default profile is protected", Type = "Warning", Duration = 2})
+			return
+		end
+		local path = "TPS_Configs/" .. currentConfigName .. ".json"
+		local deleted = false
+		pcall(function()
+			if type(isfile) == "function" and isfile(path) then
+				if type(delfile) == "function" then delfile(path) deleted = true end
+			end
+		end)
+		if deleted then
+			v1:Notify({Title = "Config Cleared", Content = "Deleted " .. currentConfigName .. ".json", Type = "Success", Duration = 2})
+			currentConfigName = "default"
+			if configNameBox and configNameBox.Set then configNameBox:Set("default") end
+			refreshConfigDropdown("default")
+		else
+			v1:Notify({Title = "File Not Found", Content = "Could not locate " .. currentConfigName .. ".json", Type = "Warning", Duration = 2})
+		end
+	end,
+})
+
+v32:CreateButton({
+	Name = "Reset Normal",
+	Callback = function()
+		tbl1.m1_on = false
+		tbl1.m1_dist = 5
+		tbl2.on = false
+		tbl2.size = new(5, 5, 5)
+		tbl2.shape = "Box"
+		tbl2.hide = false
+		tbl4.on = false
+		tbl4.dist = 16
+		tbl5.tt = "4"
+		tbl5.interp = "60"
+		tbl5.s2 = "38720"
+		if tbl26 then
+			tbl26.enabled = false
+			func52()
+			func54(false)
+		end
+		func23({
+			m1_on = false,
+			m1_dist = 5,
+			m2_on = false,
+			m2_x = 5,
+			m2_y = 5,
+			m2_z = 5,
+			m2_shape = "Box",
+			m2_hide = false,
+			xeno_on = false,
+			xeno_dist = 16,
+			flags_tt = "4",
+			flags_interp = "60",
+			flags_s2 = "38720",
+		})
+		v1:Notify({Title = "Reset to Normal", Content = "All parameters restored to vanilla defaults", Type = "Success", Duration = 2})
+	end,
+})
+
+
+v32:CreateSection("UI Toggle Keybind")
+local currentKeybindName = "RightShift"
+local keybindDropdown = nil
+
+local keybindOptions = {
+	"RightShift", "RightControl", "LeftControl", "Insert", "Delete", "F4", "F8", "Backquote"
+}
+
+keybindDropdown = v32:CreateDropdown({
+	Name = "UI Toggle Keybind",
+	Options = keybindOptions,
+	CurrentOption = "RightShift",
+	Callback = function(selected)
+		local opt = type(selected) == "table" and selected[1] or selected
+		if opt and opt ~= "" then
+			currentKeybindName = tostring(opt)
+			if Window and Window.SetKeybind then
+				pcall(function() Window:SetKeybind(Enum.KeyCode[currentKeybindName]) end)
+			end
+			v1:Notify({Title = "Keybind Updated", Content = "GUI toggle set to " .. currentKeybindName, Type = "Success", Duration = 2})
+		end
+	end,
+})
+
+v32:CreateInput({
+	Name = "Custom Keybind",
+	PlaceholderText = "Type any KeyCode (e.g. RightShift, P, E)...",
+	Default = "RightShift",
+	Callback = function(val)
+		if val and val ~= "" then
+			local keyName = tostring(val):gsub("%s+", "")
+			if Enum.KeyCode[keyName] then
+				currentKeybindName = keyName
+				if Window and Window.SetKeybind then
+					pcall(function() Window:SetKeybind(Enum.KeyCode[currentKeybindName]) end)
+				end
+				if keybindDropdown and keybindDropdown.Set then keybindDropdown:Set(currentKeybindName) end
+				v1:Notify({Title = "Keybind Set", Content = "GUI toggle key is now " .. currentKeybindName, Type = "Success", Duration = 2})
+			else
+				v1:Notify({Title = "Invalid KeyCode", Content = "'" .. keyName .. "' is not a valid Roblox KeyCode", Type = "Warning", Duration = 2})
+			end
+		end
+	end,
+})
+
+
+task.spawn(function()
+	task.wait(1.2)
+	pcall(function()
+		if type(isfile) == "function" and isfile("TPS_Configs/autoload.txt") then
+			local autoName = readfile("TPS_Configs/autoload.txt")
+			if autoName and autoName ~= "" then
+				autoName = autoName:gsub("%s+", "")
+				if func24(autoName, false, true) then
+					v1:Notify({Title = "Auto Loaded Config", Content = "Applied: " .. autoName, Type = "Success", Duration = 3})
+				end
+			end
+		end
+	end)
+end)
+
+
+local function doFullCleanup()
+	for _, conn in ipairs(tbl10) do
+		if conn then func(function() conn:Disconnect() end) end
+	end
+	for _, conn in ipairs(tbl16.espConnections) do
+		if conn then func(function() conn:Disconnect() end) end
+	end
+	for _, thr in ipairs(tbl12) do
+		if thr then func(function() task.cancel(thr) end) end
+	end
+	func29()
+	func42()
+	hb1_cleanup()
+	hb2_cleanup()
+	hb3_cleanup()
+	if v40 then func(function() v40:Disconnect() end) v40 = nil end
+	if connection10 then func(function() connection10:Disconnect() end) connection10 = nil end
+	if connection11 then func(function() connection11:Disconnect() end) connection11 = nil end
+	if v49 then func(function() v49:Disconnect() end) v49 = nil end
+	if v50 then func(function() task.cancel(v50) end) v50 = nil end
+	if v51 then func(function() task.cancel(v51) end) v51 = nil end
+	if v47 then func(function() task.cancel(v47) end) v47 = nil end
+	if v48 then func(function() task.cancel(v48) end) v48 = nil end
+	if tbl21.predictionConnection then
+		func(function() tbl21.predictionConnection:Disconnect() end)
+		tbl21.predictionConnection = nil
+	end
+	func47()
+	func38()
+	func54(false)
+	func52()
+	ag_stop()
+	for _, inst in ipairs(tbl11) do
+		if inst then func(function() inst:Destroy() end) end
+	end
+	pcall(function() part:Destroy() end)
+	pcall(function() Window:Destroy() end)
+end
+
+if STATE then
+	STATE.onCleanup(doFullCleanup)
+end
+
+getgenv()._ShadowTPS_Cleanup = doFullCleanup
+end
+
+
